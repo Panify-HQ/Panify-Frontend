@@ -9,6 +9,8 @@ const API = axios.create({
   withCredentials: true,
 });
 
+let redirigiendoPorSesionExpirada = false;
+
 API.interceptors.request.use((config) => {
   try {
     const usuario = JSON.parse(localStorage.getItem("usuario") || "null");
@@ -23,5 +25,35 @@ API.interceptors.request.use((config) => {
 
   return config;
 });
+
+API.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const config = error.config;
+    const authorization =
+      config?.headers?.Authorization ??
+      config?.headers?.authorization ??
+      config?.headers?.get?.("Authorization");
+    const tokenSolicitado = authorization?.replace(/^Bearer\s+/i, "");
+    const esSolicitudLogin = config?.url?.includes("/auth/login");
+
+    if (
+      error.response?.status === 401 &&
+      tokenSolicitado &&
+      !esSolicitudLogin &&
+      !redirigiendoPorSesionExpirada
+    ) {
+      const usuario = JSON.parse(localStorage.getItem("usuario") || "null");
+      if (usuario?.token === tokenSolicitado) {
+        redirigiendoPorSesionExpirada = true;
+        localStorage.removeItem("usuario");
+        window.dispatchEvent(new Event("usuarioActualizado"));
+        window.location.replace("/ingresar?sesion=expirada");
+      }
+    }
+
+    return Promise.reject(error);
+  },
+);
 
 export default API;

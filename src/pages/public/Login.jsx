@@ -41,7 +41,11 @@ export default function Login() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false);
-    const [error, setError] = useState("");
+    const [error, setError] = useState(() =>
+        new URLSearchParams(window.location.search).get("sesion") === "expirada"
+            ? "Tu sesión expiró. Inicia sesión de nuevo para continuar."
+            : ""
+    );
     const [loading, setLoading] = useState(false);
     async function handleSubmit(e) {
         e.preventDefault();

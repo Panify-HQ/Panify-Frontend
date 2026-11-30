@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Truck, MapPin, Phone, Clock, CheckCircle, User } from "lucide-react";
-import { Button, Badge, Select, PageHeader, Toast } from "../../components/common/ui.jsx";
-import { obtenerPedidosPanel, obtenerDomiciliariosPanel, cambiarEstadoPedidoPanel } from "../../services/panel.js";
+import { Truck, MapPin, Phone, Clock, CheckCircle, User, Eye, CalendarDays, Filter, RotateCcw } from "lucide-react";
+import { Button, Badge, Input, Select, PageHeader, Toast, Modal } from "../../components/common/ui.jsx";
+import { obtenerPedidosPanel, obtenerDomiciliariosPanel } from "../../services/panel.js";
+import { obtenerDomiciliariosEntregas, obtenerEntregasActivas, obtenerDetallePedido, cambiarEstadoEntrega, obtenerHistorialEntregas } from "../../services/entregas.js";
 import { formatCOP, formatHora } from "../../utils/formatos.js";
 import { conConteoDeEntregas } from "../../utils/adaptadores.js";
 const estadoEntregaBadge = {
@@ -9,60 +10,153 @@ const estadoEntregaBadge = {
     en_camino: { variant: "info", label: "En camino" },
     entregado: { variant: "success", label: "Entregado" },
 };
+// Valores del enum estadoDisponibilidad de la tabla domiciliarios.
+const estadoDomiciliarioBadge = {
+    Libre: { variant: "success" },
+    Ocupado: { variant: "warning" },
+    Inactivo: { variant: "neutral" },
+};
+function toDateInputValue(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+}
+function hoyISO() {
+    return toDateInputValue(new Date());
+}
 export default function Entregas() {
     const [pedidos, setPedidos] = useState([]);
     const [domiciliariosBase, setDomiciliarios] = useState([]);
     const domiciliarios = conConteoDeEntregas(domiciliariosBase, pedidos);
+    const [couriers, setCouriers] = useState([]);
+    const [activas, setActivas] = useState([]);
+    const [detalleSel, setDetalleSel] = useState(null);
+    const [detalle, setDetalle] = useState(null);
+    const [historial, setHistorial] = useState({ total: 0, items: [] });
+    const [tipoFiltroFecha, setTipoFiltroFecha] = useState("fecha");
+    const [fechaDesde, setFechaDesde] = useState(hoyISO());
+    const [fechaHasta, setFechaHasta] = useState("");
+    const [filtroAplicado, setFiltroAplicado] = useState({ tipo: "fecha", desde: hoyISO(), hasta: hoyISO() });
+    async function cargarHistorial(filtro) {
+        try {
+            setHistorial(await obtenerHistorialEntregas({
+                fechaInicio: filtro.desde,
+                fechaFin: filtro.tipo === "rango" ? filtro.hasta : undefined,
+            }));
+        }
+        catch (error) {
+            console.error("Error al cargar las entregas completadas:", error);
+            setHistorial({ total: 0, items: [] });
+            avisar("No se pudieron cargar las entregas completadas", "error");
+        }
+    }
+    function aplicarFiltroFecha() {
+        if (!fechaDesde || (tipoFiltroFecha === "rango" && !fechaHasta)) {
+            avisar(tipoFiltroFecha === "fecha"
+                ? "Selecciona una fecha para filtrar"
+                : "Selecciona la fecha inicial y la fecha final", "error");
+            return;
+        }
+        if (tipoFiltroFecha === "rango" && fechaDesde > fechaHasta) {
+            avisar("La fecha inicial no puede ser posterior a la fecha final", "error");
+            return;
+        }
+        const nuevo = {
+            tipo: tipoFiltroFecha,
+            desde: fechaDesde,
+            hasta: tipoFiltroFecha === "rango" ? fechaHasta : fechaDesde,
+        };
+        setFiltroAplicado(nuevo);
+        cargarHistorial(nuevo);
+    }
+    function volverAHoy() {
+        const hoy = hoyISO();
+        const nuevo = { tipo: "fecha", desde: hoy, hasta: hoy };
+        setTipoFiltroFecha("fecha");
+        setFechaDesde(hoy);
+        setFechaHasta("");
+        setFiltroAplicado(nuevo);
+        cargarHistorial(nuevo);
+    }
+    async function cargarActivas() {
+        try {
+            setActivas(await obtenerEntregasActivas());
+        }
+        catch (error) {
+            console.error("Error al cargar las entregas activas:", error);
+            setActivas([]);
+        }
+    }
+    async function cargarCouriers() {
+        try {
+            const lista = await obtenerDomiciliariosEntregas();
+            setCouriers(Array.isArray(lista) ? lista : []);
+        }
+        catch (error) {
+            console.error("Error al cargar los domiciliarios:", error);
+            setCouriers([]);
+        }
+    }
     async function cargar() {
+        cargarCouriers();
+        cargarActivas();
+        cargarHistorial(filtroAplicado);
         const [ped, dom] = await Promise.allSettled([obtenerPedidosPanel(), obtenerDomiciliariosPanel()]);
         if (ped.status === "fulfilled") setPedidos(ped.value);
         else console.error("Error al cargar las entregas:", ped.reason);
         if (dom.status === "fulfilled") setDomiciliarios(dom.value);
     }
     useEffect(() => { cargar(); }, []);
-    const [asignaciones, setAsignaciones] = useState({});
     const [toast, setToast] = useState(null);
-    const entregasActivas = pedidos.filter(p => ["listo", "en_camino"].includes(p.estado) && p.tipoEntrega === "domicilio");
-    const entregasCompletadas = pedidos.filter(p => p.estado === "entregado" && p.tipoEntrega === "domicilio");
+    const entregasActivas = activas;
+    const entregasCompletadas = historial.items;
     function avisar(msg, type = "success") {
         setToast({ msg, type });
         setTimeout(() => setToast(null), 3000);
     }
-    async function asignarYEnviar(p) {
-        const domId = asignaciones[p.id];
-        if (!domId) {
-            avisar("Selecciona un domiciliario antes de enviar", "error");
-            return;
-        }
-        const dom = domiciliarios.find(d => String(d.id) === String(domId));
-        try {
-            await cambiarEstadoPedidoPanel(p.idApi, "en_camino", { domiciliario_idDomiciliario: Number(domId) });
-            avisar(`${p.id} asignado a ${dom?.nombre}`);
-            await cargar();
-        }
-        catch (error) {
-            console.error("Error al asignar el domiciliario:", error);
-            avisar("No se pudo asignar el domiciliario", "error");
-        }
-    }
     async function confirmarEntrega(p) {
         try {
-            await cambiarEstadoPedidoPanel(p.idApi, "entregado", { fechaHoraEntrega: new Date().toISOString() });
-            avisar(`Entrega ${p.id} confirmada exitosamente`);
-            await cargar();
+            await cambiarEstadoEntrega(p.idApi, "Entregado");
         }
         catch (error) {
-            console.error("Error al confirmar la entrega:", error);
-            avisar("No se pudo confirmar la entrega", "error");
+            console.error("Error al marcar el pedido como entregado:", error.response?.status, error.response?.data, error);
+            const codigo = error.response?.status;
+            if (codigo === 403)
+                avisar("No tienes permiso para entregar este pedido", "error");
+            else if (codigo === 409)
+                avisar("El pedido ya no está en camino; la lista se actualizó", "error");
+            else
+                avisar("No se pudo marcar el pedido como entregado", "error");
+            // Refresca siempre: así la tarjeta refleja el estado real del pedido.
+            cargar();
+            return;
+        }
+        avisar(`Pedido ${p.id} marcado como entregado`);
+        cargar();
+    }
+    async function verDetalle(p) {
+        setDetalleSel(p);
+        setDetalle(null);
+        try {
+            setDetalle(await obtenerDetallePedido(p.idApi));
+        }
+        catch (error) {
+            console.error("Error al cargar el detalle del pedido:", error);
+            setDetalleSel(null);
+            avisar("No se pudo cargar el detalle del pedido", "error");
         }
     }
-    const domsActivos = domiciliarios.filter(d => d.activo);
+    function cerrarDetalle() {
+        setDetalleSel(null);
+        setDetalle(null);
+    }
     return (<div className="max-w-7xl mx-auto">
-      <PageHeader title="Entregas" subtitle={`${entregasActivas.length} activas · ${entregasCompletadas.length} completadas hoy`}/>
+      <PageHeader title="Entregas" subtitle={`${entregasActivas.length} activas · ${historial.total} completadas ${filtroAplicado.tipo === "fecha" && filtroAplicado.desde === hoyISO() ? "hoy" : "en el período"}`}/>
 
       {/* Domiciliarios summary */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        {domiciliarios.map(d => (<div key={d.id} className={`bg-white rounded-2xl border shadow-sm p-4 ${d.activo ? "border-oro-light/50" : "border-oro-light/30 opacity-60"}`}>
+        {couriers.map(d => (<div key={d.id} className={`bg-white rounded-2xl border shadow-sm p-4 ${d.estado !== "Inactivo" ? "border-oro-light/50" : "border-oro-light/30 opacity-60"}`}>
             <div className="flex items-center gap-3 mb-3">
               <div className="w-10 h-10 rounded-xl bg-oro-cream flex items-center justify-center flex-shrink-0">
                 <span className="text-lg">🚴</span>
@@ -71,11 +165,11 @@ export default function Entregas() {
                 <p className="text-sm font-semibold text-oro-dark truncate">{d.nombre}</p>
                 <p className="text-xs text-oro-brown">{d.telefono}</p>
               </div>
-              <Badge variant={d.activo ? "success" : "neutral"} size="sm">{d.activo ? "Activo" : "Inactivo"}</Badge>
+              <Badge variant={estadoDomiciliarioBadge[d.estado]?.variant ?? "neutral"} size="sm">{d.estado}</Badge>
             </div>
             <div className="flex gap-3 text-center">
               <div className="flex-1 bg-oro-cream rounded-lg py-2">
-                <p className="text-lg font-bold text-oro-dark">{d.entregasHoy}</p>
+                <p className="text-lg font-bold text-oro-dark">{d.entregasAsignadas}</p>
                 <p className="text-[10px] text-oro-brown">Asignadas</p>
               </div>
               <div className="flex-1 bg-oro-green-bg rounded-lg py-2">
@@ -120,33 +214,15 @@ export default function Entregas() {
                           <Phone size={10}/>{p.clienteTelefono}
                         </p>
                       </div>
-                      <a href={`tel:${p.clienteTelefono}`} className="text-xs text-oro-blue bg-oro-blue-bg px-2 py-1 rounded-lg hover:bg-oro-blue/20 transition-colors">
-                        Llamar
-                      </a>
+                      <button type="button" onClick={() => verDetalle(p)} title="Ver detalle del pedido" className="text-oro-blue bg-oro-blue-bg p-2 rounded-lg hover:bg-oro-blue/20 transition-colors">
+                        <Eye size={14}/>
+                      </button>
                     </div>
 
-                    {/* Address */}
-                    <div className="flex items-start gap-2 bg-oro-cream/50 rounded-lg px-3 py-2">
-                      <MapPin size={14} className="text-oro-gold mt-0.5 flex-shrink-0"/>
-                      <p className="text-xs text-oro-dark">{p.clienteDireccion}</p>
-                    </div>
-
-                    {/* Items summary */}
+                    {/* Total */}
                     <div className="text-xs text-oro-brown">
-                      <span className="font-semibold text-oro-dark">{p.items.length} ítem{p.items.length !== 1 ? "s" : ""}: </span>
-                      {p.items.map(i => `${i.cantidad}x ${i.nombre}`).join(", ")} · <strong className="text-oro-dark">{formatCOP(p.total)}</strong>
+                      Total: <strong className="text-oro-dark">{formatCOP(p.total)}</strong>
                     </div>
-
-                    {/* Assign delivery */}
-                    {p.estado === "listo" && (<div className="flex gap-2">
-                        <div className="flex-1">
-                          <Select value={asignaciones[p.id] || ""} onChange={e => setAsignaciones(prev => ({ ...prev, [p.id]: e.target.value }))} options={[{ value: "", label: "Asignar domiciliario..." }, ...domsActivos.map(d => ({ value: String(d.id), label: d.nombre }))]}/>
-                        </div>
-                        <Button variant="primary" size="sm" onClick={() => asignarYEnviar(p)}>
-                          <Truck size={14}/>
-                          Enviar
-                        </Button>
-                      </div>)}
 
                     {/* Domiciliario assigned */}
                     {p.estado === "en_camino" && p.domiciliarioNombre && (<div className="flex items-center gap-2 bg-oro-blue-bg rounded-lg px-3 py-2">
@@ -157,7 +233,7 @@ export default function Entregas() {
                         </div>
                         <Button variant="primary" size="sm" onClick={() => confirmarEntrega(p)}>
                           <CheckCircle size={13}/>
-                          Confirmar
+                          Marcar como entregado
                         </Button>
                       </div>)}
                   </div>
@@ -167,8 +243,47 @@ export default function Entregas() {
       </div>
 
       {/* Completed deliveries */}
-      {entregasCompletadas.length > 0 && (<div>
-          <h2 className="font-semibold text-oro-dark mb-3">Completadas hoy</h2>
+      {(<div>
+          <h2 className="font-semibold text-oro-dark mb-3">Entregas completadas</h2>
+
+          <div className="pan-card p-4 mb-4">
+            <div className="flex items-center gap-2 mb-3">
+              <div className="p-2 rounded-lg bg-oro-cream text-oro-gold">
+                <CalendarDays size={17}/>
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-oro-dark">Consultar entregas por fecha</p>
+                <p className="text-xs text-oro-brown">Por defecto se muestran las de hoy.</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-end">
+              <Select label="Tipo de filtro" value={tipoFiltroFecha} onChange={event => {
+                    const tipo = event.target.value;
+                    setTipoFiltroFecha(tipo);
+                    if (tipo === "fecha")
+                        setFechaHasta("");
+                }} options={[
+                    { value: "fecha", label: "Fecha específica" },
+                    { value: "rango", label: "Rango de fechas" },
+                ]}/>
+              <Input type="date" label={tipoFiltroFecha === "fecha" ? "Fecha" : "Desde"} value={fechaDesde} onChange={event => setFechaDesde(event.target.value)}/>
+              {tipoFiltroFecha === "rango" && (<Input type="date" label="Hasta" value={fechaHasta} min={fechaDesde || undefined} onChange={event => setFechaHasta(event.target.value)}/>)}
+              <div className="flex gap-2 sm:col-span-2 lg:col-span-1">
+                <Button variant="primary" onClick={aplicarFiltroFecha}>
+                  <Filter size={15}/>
+                  Filtrar
+                </Button>
+                <Button variant="ghost" onClick={volverAHoy} className="px-3">
+                  <RotateCcw size={15}/>
+                  Hoy
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {historial.total > historial.items.length && (<p className="text-xs text-oro-brown mb-2">Mostrando {historial.items.length} de {historial.total} entregas.</p>)}
+          {historial.items.length === 0 && (<p className="text-sm text-oro-brown mb-2">No hay entregas completadas en este período.</p>)}
+
           <div className="bg-white rounded-2xl border border-oro-light/50 shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full">
@@ -185,13 +300,13 @@ export default function Entregas() {
                   {entregasCompletadas.map((p, i) => (<tr key={p.id} className={`${i % 2 === 1 ? "bg-oro-cream/20" : ""}`}>
                       <td className="px-6 py-3">
                         <p className="text-sm font-semibold text-oro-gold">{p.id}</p>
-                        {p.fechaEntrega && <p className="text-[10px] text-oro-brown">{formatHora(p.fechaEntrega)}</p>}
+                        <p className="text-[10px] text-oro-brown">{formatHora(p.fechaCreacion)}</p>
                       </td>
                       <td className="px-4 py-3">
                         <p className="text-sm text-oro-dark">{p.clienteNombre}</p>
                       </td>
                       <td className="px-4 py-3 hidden md:table-cell">
-                        <p className="text-xs text-oro-brown">🚴 {p.domiciliarioNombre || "—"}</p>
+                        <p className="text-xs text-oro-brown"> {p.domiciliarioNombre || "—"}</p>
                       </td>
                       <td className="px-4 py-3 text-right">
                         <p className="text-sm font-bold text-oro-dark">{formatCOP(p.total)}</p>
@@ -205,6 +320,59 @@ export default function Entregas() {
             </div>
           </div>
         </div>)}
+
+      {/* Detail Modal */}
+      {detalleSel && (<Modal isOpen={!!detalleSel} onClose={cerrarDetalle} title={`Pedido ${detalleSel.id}`} size="lg" footer={<div className="flex justify-end">
+              <Button variant="ghost" onClick={cerrarDetalle}>Cerrar</Button>
+            </div>}>
+          {!detalle ? (<p className="text-sm text-oro-brown text-center py-8">Cargando información...</p>) : (<div className="space-y-5">
+              <div className="bg-oro-cream/50 rounded-xl p-4 grid sm:grid-cols-2 gap-3">
+                <div>
+                  <p className="text-[10px] font-semibold text-oro-brown uppercase tracking-wider mb-1">Cliente</p>
+                  <p className="text-sm font-semibold text-oro-dark">{detalle.nombreCliente}</p>
+                  <p className="text-xs text-oro-brown flex items-center gap-1 mt-1">
+                    <Phone size={11}/>{detalle.telefonoCelular ?? "—"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-semibold text-oro-brown uppercase tracking-wider mb-1">Dirección</p>
+                  <p className="text-xs text-oro-dark flex items-start gap-1">
+                    <MapPin size={12} className="mt-0.5 flex-shrink-0 text-oro-gold"/>{detalle.direccion ?? "Sin dirección"}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <p className="text-[10px] font-semibold text-oro-brown uppercase tracking-wider mb-2">Productos del pedido</p>
+                <div className="border border-oro-light rounded-xl overflow-hidden">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="bg-oro-cream/70">
+                        <th className="text-left px-4 py-2 text-[10px] font-semibold text-oro-brown uppercase">Producto</th>
+                        <th className="text-center px-4 py-2 text-[10px] font-semibold text-oro-brown uppercase">Cant.</th>
+                        <th className="text-right px-4 py-2 text-[10px] font-semibold text-oro-brown uppercase">P. Unit.</th>
+                        <th className="text-right px-4 py-2 text-[10px] font-semibold text-oro-brown uppercase">Subtotal</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-oro-cream">
+                      {detalle.productos.map((item, i) => (<tr key={i}>
+                          <td className="px-4 py-2.5 font-medium text-oro-dark">{item.nombreProducto}</td>
+                          <td className="px-4 py-2.5 text-center text-oro-brown">{item.cantidad}</td>
+                          <td className="px-4 py-2.5 text-right text-oro-brown">{formatCOP(item.precioFijo)}</td>
+                          <td className="px-4 py-2.5 text-right font-semibold text-oro-dark">{formatCOP(item.subtotal)}</td>
+                        </tr>))}
+                    </tbody>
+                    <tfoot>
+                      <tr className="bg-oro-cream/40">
+                        <td colSpan={3} className="px-4 py-3 text-right font-semibold text-oro-dark">Total</td>
+                        <td className="px-4 py-3 text-right font-bold text-oro-gold font-display text-base">{formatCOP(detalle.totalPedido)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+            </div>)}
+        </Modal>)}
 
       {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)}/>}
     </div>);

@@ -4,13 +4,22 @@ import useSesion from "../../hooks/useSesion.js";
 import { obtenerPedidosPanel, obtenerProductosPanel, obtenerDomiciliariosPanel } from "../../services/panel.js";
 import { ShoppingBag, Package, Truck, AlertTriangle, Clock, ArrowRight, BarChart2, ChevronDown, FileDown, } from "lucide-react";
 import { formatCOP, formatHora } from "../../utils/formatos.js";
+import { obtenerPrioridadesPedidos } from "../../services/panel.js";
+import { cambiarEstadoEntrega } from "../../services/entregas.js";
 const ESTADO_INFO = {
     pendiente: { label: "Pendiente", color: "#F9A825", bg: "rgba(249,168,37,0.12)" },
     preparando: { label: "En preparación", color: "#1565C0", bg: "rgba(21,101,192,0.12)" },
     listo: { label: "Listo", color: "#D9903D", bg: "rgba(217,144,61,0.12)" },
-    en_camino: { label: "En ruta", color: "#1565C0", bg: "rgba(21,101,192,0.12)" },
+    en_camino: { label: "En camino", color: "#1565C0", bg: "rgba(21,101,192,0.12)" },
     entregado: { label: "Entregado", color: "#2E7D32", bg: "rgba(46,125,50,0.12)" },
     cancelado: { label: "Cancelado", color: "#C62828", bg: "rgba(198,40,40,0.12)" },
+};
+/* Siguiente estado del flujo, con el valor que espera el backend */
+const SIGUIENTE_ESTADO = {
+    pendiente: { api: "En preparación" },
+    preparando: { api: "Listo" },
+    listo: { api: "En camino" },
+    en_camino: { api: "Entregado" },
 };
 const DIAS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 function mismoDia(a, b) {
@@ -57,6 +66,12 @@ export default function Dashboard() {
     const [pedidos, setPedidos] = useState([]);
     const [productos, setProductos] = useState([]);
     const [domiciliariosBase, setDomiciliariosBase] = useState([]);
+    const [prioridadesApi, setPrioridadesApi] = useState([]);
+    useEffect(() => {
+        obtenerPrioridadesPedidos()
+            .then(setPrioridadesApi)
+            .catch(error => console.error("Error al cargar las prioridades:", error));
+    }, []);
     useEffect(() => {
         let activo = true;
         Promise.allSettled([obtenerPedidosPanel(), obtenerProductosPanel(), obtenerDomiciliariosPanel()]).then(([ped, prod, dom]) => {
@@ -84,10 +99,21 @@ export default function Dashboard() {
     const pendientes = pedidos.filter(p => p.estado === "pendiente");
     const stockBajo = productos.filter(p => p.status === "stock_bajo" || p.status === "agotado");
     const enRuta = pedidos.filter(p => p.estado === "en_camino");
-    const prioridades = [...pedidos]
-        .filter(p => !["entregado", "cancelado"].includes(p.estado))
-        .sort((a, b) => a.fechaCreacion.getTime() - b.fechaCreacion.getTime())
-        .slice(0, 6);
+    const prioridades = prioridadesApi;
+    async function avanzarEstado(p) {
+        const siguiente = SIGUIENTE_ESTADO[p.estado];
+        if (!siguiente) return;
+        try {
+            await cambiarEstadoEntrega(p.idApi, siguiente.api);
+            const [prio, ped] = await Promise.allSettled([obtenerPrioridadesPedidos(), obtenerPedidosPanel()]);
+            if (prio.status === "fulfilled") setPrioridadesApi(prio.value);
+            if (ped.status === "fulfilled") setPedidos(ped.value);
+        }
+        catch (error) {
+            console.error("Error al cambiar el estado del pedido:", error);
+            alert(`No se pudo cambiar el estado del pedido ${p.id}`);
+        }
+    }
     function canSeeSection(section) {
         if (role === "superadmin" || role === "admin")
             return true;
@@ -170,19 +196,23 @@ export default function Dashboard() {
                 </tr>
               </thead>
               <tbody>
+                {prioridades.length === 0 && (<tr>
+                    <td colSpan={canSeeSection("pedidos") ? 6 : 5} className="px-6 py-8 text-center text-sm" style={{ color: "var(--pan-text-muted)" }}>
+                      No hay pedidos pendientes en este momento.
+                    </td>
+                  </tr>)}
                 {prioridades.map((p, i) => (<tr key={p.id} className="transition-colors" style={{ background: i % 2 === 1 ? "var(--pan-surface-2)" : "transparent" }} onMouseEnter={e => { e.currentTarget.style.background = "var(--pan-surface-2)"; }} onMouseLeave={e => { e.currentTarget.style.background = i % 2 === 1 ? "var(--pan-surface-2)" : "transparent"; }}>
                     <td className="px-6 py-3.5">
                       <span className="text-sm font-semibold" style={{ color: "var(--pan-accent)" }}>{p.id}</span>
                     </td>
                     <td className="px-4 py-3.5 hidden sm:table-cell">
                       <p className="text-sm font-medium" style={{ color: "var(--pan-text)" }}>{p.clienteNombre}</p>
-                      <p className="text-xs" style={{ color: "var(--pan-text-muted)" }}>{p.items.length} ítem{p.items.length !== 1 ? "s" : ""}</p>
+                      <p className="text-xs" style={{ color: "var(--pan-text-muted)" }}>{p.domiciliarioNombre ? `🚴 ${p.domiciliarioNombre}` : "Sin domiciliario"}</p>
                     </td>
                     <td className="px-4 py-3.5 hidden md:table-cell">
                       <span className="text-xs flex items-center gap-1" style={{ color: "var(--pan-text-muted)" }}>
                         <Clock size={11}/>{formatHora(p.fechaCreacion)}
-                      </span>
-                    </td>
+                      </span>                    </td>
                     <td className="px-4 py-3.5 text-right">
                       <span className="text-sm font-semibold" style={{ color: "var(--pan-text)" }}>{formatCOP(p.total)}</span>
                     </td>
@@ -190,9 +220,9 @@ export default function Dashboard() {
                       <StatusBadge estado={p.estado}/>
                     </td>
                     {canSeeSection("pedidos") && (<td className="px-4 py-3.5 hidden lg:table-cell">
-                        <button onClick={() => onNavigate("pedidos")} className="text-[11px] font-semibold px-2.5 py-1 rounded-lg transition-colors" style={{ color: "var(--pan-accent)", background: "rgba(217,144,61,0.1)" }}>
-                          Gestionar
-                        </button>
+                        {SIGUIENTE_ESTADO[p.estado] && (<button onClick={() => avanzarEstado(p)} className="text-[11px] font-semibold px-2.5 py-1 rounded-lg transition-colors" style={{ color: "var(--pan-accent)", background: "rgba(217,144,61,0.1)" }}>
+                            → {SIGUIENTE_ESTADO[p.estado].api}
+                          </button>)}
                       </td>)}
                   </tr>))}
               </tbody>

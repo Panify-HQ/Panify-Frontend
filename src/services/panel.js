@@ -10,6 +10,7 @@ import {
   inactivarProducto,
 } from "./inventario.js";
 import { actualizarEstadoPedido } from "./pedidos.js";
+import { obtenerColaEntregas } from "./entregas.js";
 import { obtenerRecibos, obtenerRecibo } from "./recibos.js";
 import {
   ESTADO_API,
@@ -18,6 +19,7 @@ import {
   adaptarUsuario,
   estadoDeStock,
 } from "../utils/adaptadores.js";
+import { codigoPedido } from "../utils/formatos.js";
 
 const datos = (respuesta) => (Array.isArray(respuesta.data) ? respuesta.data : []);
 
@@ -110,6 +112,35 @@ async function cargarBasePedidos() {
 export async function obtenerPedidosPanel() {
   const { pedidos, contexto } = await cargarBasePedidos();
   return pedidos.map((pedido) => adaptarPedido(pedido, contexto));
+}
+
+// Traducción de los valores de OrderState a las claves que usan las vistas.
+const ESTADO_CLAVE_BACKEND = {
+  Pendiente: "pendiente",
+  "En preparación": "preparando",
+  Listo: "listo",
+  "En camino": "en_camino",
+  Entregado: "entregado",
+  Cancelado: "cancelado",
+};
+
+// Pedidos pendientes de cerrar, por hora de llegada (cola de despacho).
+export async function obtenerPrioridadesPedidos({ limite = 6 } = {}) {
+  const cola = await obtenerColaEntregas({ pageSize: 50 });
+  const activos = ["pendiente", "preparando", "listo", "en_camino"];
+  return cola.items
+    .map((item) => ({ ...item, estadoClave: ESTADO_CLAVE_BACKEND[item.estadoPedido] }))
+    .filter((item) => activos.includes(item.estadoClave))
+    .slice(0, limite)
+    .map((item) => ({
+      idApi: item.idPedido,
+      id: codigoPedido(item.idPedido),
+      fechaCreacion: item.fechaCreacion,
+      clienteNombre: item.nombreCliente ?? "Cliente no registrado",
+      domiciliarioNombre: item.nombreDomiciliario ?? undefined,
+      total: item.totalPedido,
+      estado: item.estadoClave,
+    }));
 }
 
 function clienteIdSesion() {

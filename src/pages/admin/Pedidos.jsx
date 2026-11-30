@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { Eye, MapPin, Phone, Clock, Truck } from "lucide-react";
 import { Button, Badge, SearchInput, Modal, Select, PageHeader, Toast } from "../../components/common/ui.jsx";
 import { obtenerPedidosPanel, obtenerDomiciliariosPanel, cambiarEstadoPedidoPanel } from "../../services/panel.js";
+import { obtenerColaEntregas, obtenerDetallePedido, cambiarEstadoEntrega } from "../../services/entregas.js";
 import { formatCOP, formatFecha, formatHora } from "../../utils/formatos.js";
+const POR_PAGINA = 10;
 const tabs = [
     { id: "todos", label: "Todos" },
     { id: "pendiente", label: "Pendientes" },
@@ -20,6 +22,22 @@ const estadoBadge = {
     entregado: { variant: "success", label: "Entregado" },
     cancelado: { variant: "danger", label: "Cancelado" },
 };
+const claveEstado = {
+    "Pendiente": "pendiente",
+    "En preparación": "preparando",
+    "Listo": "listo",
+    "En camino": "en_camino",
+    "Entregado": "entregado",
+    "Cancelado": "cancelado",
+};
+const estadoApi = {
+    pendiente: "Pendiente",
+    preparando: "En preparación",
+    listo: "Listo",
+    en_camino: "En camino",
+    entregado: "Entregado",
+    cancelado: "Cancelado",
+};
 const siguienteEstado = {
     pendiente: "preparando",
     preparando: "listo",
@@ -29,9 +47,16 @@ const siguienteEstado = {
 const accionLabel = {
     pendiente: "Iniciar preparación",
     preparando: "Marcar listo",
-    listo: "Asignar y enviar",
+    listo: "Marcar en camino",
     en_camino: "Confirmar entrega",
 };
+function adaptarPedido(item) {
+    return {
+        ...item,
+        codigo: `ORD-${String(item.idPedido).padStart(3, "0")}`,
+        estado: claveEstado[item.estadoPedido],
+    };
+}
 export default function AdminPedidos() {
     const [pedidos, setPedidos] = useState([]);
     const [domiciliarios, setDomiciliarios] = useState([]);
@@ -45,8 +70,14 @@ export default function AdminPedidos() {
         if (dom.status === "fulfilled") setDomiciliarios(dom.value);
     }
     useEffect(() => { cargar(); }, []);
+    const [cola, setCola] = useState([]);
+    const [total, setTotal] = useState(0);
+    const [conteo, setConteo] = useState({});
+    const [pagina, setPagina] = useState(1);
     const [tabActivo, setTabActivo] = useState("todos");
     const [busqueda, setBusqueda] = useState("");
+    const [pedidoSel, setPedidoSel] = useState(null);
+    const [detalle, setDetalle] = useState(null);
     const [pedidoDetalle, setPedidoDetalle] = useState(null);
     const [toast, setToast] = useState(null);
     const [domiciliarioAsignado, setDomiciliarioAsignado] = useState("");
@@ -54,11 +85,32 @@ export default function AdminPedidos() {
         setToast({ msg, type });
         setTimeout(() => setToast(null), 3000);
     }
-    const pedidosFiltrados = pedidos.filter(p => {
-        const matchTab = tabActivo === "todos" || p.estado === tabActivo;
-        const matchBusq = busqueda === "" || p.id.toLowerCase().includes(busqueda.toLowerCase()) || p.clienteNombre.toLowerCase().includes(busqueda.toLowerCase());
-        return matchTab && matchBusq;
+    async function cargarCola() {
+        try {
+            const data = await obtenerColaEntregas({
+                estadoPedido: tabActivo === "todos" ? undefined : estadoApi[tabActivo],
+                page: pagina,
+                pageSize: POR_PAGINA,
+            });
+            if (data.items.length === 0 && pagina > 1) {
+                setPagina(pagina - 1);
+                return;
+            }
+            setCola(data.items.map(adaptarPedido));
+            setTotal(data.total);
+            setConteo(data.conteoPorEstado);
+        }
+        catch (error) {
+            console.error("Error al cargar la cola de despacho:", error);
+            showToast("No se pudieron cargar los pedidos", "error");
+        }
+    }
+    useEffect(() => { cargarCola(); }, [tabActivo, pagina]);
+    const pedidosFiltrados = cola.filter(p => {
+        const q = busqueda.toLowerCase();
+        return q === "" || p.codigo.toLowerCase().includes(q) || (p.nombreCliente ?? "").toLowerCase().includes(q);
     });
+    const totalPaginas = Math.max(1, Math.ceil(total / POR_PAGINA));
     async function avanzarEstado(pedidoId) {
         const pedido = pedidos.find(p => p.id === pedidoId);
         const next = pedido && siguienteEstado[pedido.estado];
@@ -97,18 +149,56 @@ export default function AdminPedidos() {
     }
     function countByTab(tab) {
         if (tab === "todos")
-            return pedidos.length;
-        return pedidos.filter(p => p.estado === tab).length;
+            return Object.values(conteo).reduce((suma, n) => suma + n, 0);
+        return conteo[estadoApi[tab]] ?? 0;
     }
+    function elegirTab(id) {
+        setTabActivo(id);
+        setPagina(1);
+    }
+    async function verDetalle(p) {
+        setPedidoSel(p);
+        setDetalle(null);
+        try {
+            setDetalle(await obtenerDetallePedido(p.idPedido));
+        }
+        catch (error) {
+            console.error("Error al cargar la información del cliente:", error);
+            setPedidoSel(null);
+            showToast("No se pudo cargar la información del cliente", "error");
+        }
+    }
+    function cerrarDetalle() {
+        setPedidoSel(null);
+        setDetalle(null);
+    }
+    async function cambiarEstado(p, nuevaClave) {
+        try {
+            await cambiarEstadoEntrega(p.idPedido, estadoApi[nuevaClave]);
+            showToast(`Pedido ${p.codigo}: ${estadoBadge[nuevaClave].label}`);
+            await cargarCola();
+        }
+        catch (error) {
+            console.error("Error al actualizar el pedido:", error);
+            const codigo = error.response?.status;
+            if (codigo === 403)
+                showToast("No tienes permiso para cambiar este pedido", "error");
+            else if (codigo === 409)
+                showToast("El pedido no puede pasar a ese estado", "error");
+            else
+                showToast("No se pudo actualizar el estado del pedido", "error");
+        }
+    }
+    const activos = ["pendiente", "preparando", "listo", "en_camino"].reduce((suma, k) => suma + (conteo[estadoApi[k]] ?? 0), 0);
     return (<div className="max-w-7xl mx-auto">
-      <PageHeader title="Pedidos" subtitle={`${pedidos.filter(p => !["entregado", "cancelado"].includes(p.estado)).length} pedidos activos hoy`}/>
+      <PageHeader title="Pedidos" subtitle={`${activos} pedidos activos hoy`}/>
 
       {/* Tabs */}
       <div className="flex gap-1 overflow-x-auto pb-2 mb-5">
         {tabs.map(t => {
             const count = countByTab(t.id);
             const active = tabActivo === t.id;
-            return (<button key={t.id} onClick={() => setTabActivo(t.id)} className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all min-h-[40px] ${active ? "bg-oro-dark text-oro-cream shadow-sm" : "bg-white text-oro-brown border border-oro-light hover:border-oro-gold hover:text-oro-dark"}`}>
+            return (<button key={t.id} onClick={() => elegirTab(t.id)} className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all min-h-[40px] ${active ? "bg-oro-dark text-oro-cream shadow-sm" : "bg-white text-oro-brown border border-oro-light hover:border-oro-gold hover:text-oro-dark"}`}>
               {t.label}
               {count > 0 && (<span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${active ? "bg-white/20 text-oro-cream" : "bg-oro-cream text-oro-brown"}`}>
                   {count}
@@ -129,9 +219,9 @@ export default function AdminPedidos() {
             <thead>
               <tr className="bg-oro-cream/60 border-b border-oro-light">
                 <th className="text-left px-6 py-3.5 text-[10px] font-semibold text-oro-brown uppercase tracking-wider">Pedido</th>
-                <th className="text-left px-4 py-3.5 text-[10px] font-semibold text-oro-brown uppercase tracking-wider hidden sm:table-cell">Cliente</th>
-                <th className="text-left px-4 py-3.5 text-[10px] font-semibold text-oro-brown uppercase tracking-wider hidden md:table-cell">Ítems</th>
-                <th className="text-left px-4 py-3.5 text-[10px] font-semibold text-oro-brown uppercase tracking-wider hidden lg:table-cell">Entrega</th>
+                <th className="text-left px-4 py-3.5 text-[10px] font-semibold text-oro-brown uppercase tracking-wider">Cliente</th>
+                <th className="text-left px-4 py-3.5 text-[10px] font-semibold text-oro-brown uppercase tracking-wider hidden md:table-cell">Teléfono</th>
+                <th className="text-left px-4 py-3.5 text-[10px] font-semibold text-oro-brown uppercase tracking-wider hidden md:table-cell">Domiciliario</th>
                 <th className="text-right px-4 py-3.5 text-[10px] font-semibold text-oro-brown uppercase tracking-wider">Total</th>
                 <th className="text-left px-4 py-3.5 text-[10px] font-semibold text-oro-brown uppercase tracking-wider">Estado</th>
                 <th className="text-center px-4 py-3.5 text-[10px] font-semibold text-oro-brown uppercase tracking-wider">Acción</th>
@@ -141,43 +231,28 @@ export default function AdminPedidos() {
               {pedidosFiltrados.length === 0 ? (<tr><td colSpan={7} className="py-12 text-center text-sm text-oro-brown">No hay pedidos para mostrar</td></tr>) : (pedidosFiltrados.map((p, i) => {
             const estado = estadoBadge[p.estado];
             const sigEst = siguienteEstado[p.estado];
-            return (<tr key={p.id} className={`${i % 2 === 1 ? "bg-oro-cream/20" : ""} hover:bg-oro-cream/50 transition-colors`}>
+            return (<tr key={p.idPedido} className={`${i % 2 === 1 ? "bg-oro-cream/20" : ""} hover:bg-oro-cream/50 transition-colors`}>
                       <td className="px-6 py-3.5">
-                        <p className="text-sm font-semibold text-oro-gold">{p.id}</p>
+                        <p className="text-sm font-semibold text-oro-gold">{p.codigo}</p>
                         <p className="text-[10px] text-oro-brown flex items-center gap-1">
-                          <Clock size={10}/>{formatHora(p.fechaCreacion)}
+                          <Clock size={10}/>{formatFecha(p.fechaCreacion)} · {formatHora(p.fechaCreacion)}
                         </p>
                       </td>
-                      <td className="px-4 py-3.5 hidden sm:table-cell">
-                        <p className="text-sm font-medium text-oro-dark">{p.clienteNombre}</p>
-                        <p className="text-xs text-oro-brown flex items-center gap-1">
-                          <Phone size={10}/>{p.clienteTelefono}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3.5 hidden md:table-cell">
-                        <p className="text-sm text-oro-dark">{p.items.length} ítem{p.items.length !== 1 ? "s" : ""}</p>
-                        <p className="text-xs text-oro-brown">{p.items.map(i => i.nombre).join(", ").slice(0, 30)}...</p>
-                      </td>
-                      <td className="px-4 py-3.5 hidden lg:table-cell">
-                        <span className={`text-xs font-medium px-2 py-1 rounded-lg ${p.tipoEntrega === "domicilio" ? "bg-oro-blue-bg text-oro-blue" : "bg-oro-cream text-oro-brown"}`}>
-                          {p.tipoEntrega === "domicilio" ? "🛵 Domicilio" : "🏪 Recogida"}
-                        </span>
-                        {p.domiciliarioNombre && (<p className="text-[10px] text-oro-brown mt-1 flex items-center gap-1">
-                            <Truck size={10}/>{p.domiciliarioNombre}
-                          </p>)}
-                      </td>
+                      <td className="px-4 py-3.5 text-sm font-medium text-oro-dark">{p.nombreCliente ?? "—"}</td>
+                      <td className="px-4 py-3.5 text-xs text-oro-brown hidden md:table-cell">{p.telefonoCelular ?? "—"}</td>
+                      <td className="px-4 py-3.5 text-xs text-oro-brown hidden md:table-cell">{p.nombreDomiciliario ? `🚴 ${p.nombreDomiciliario}` : "Sin asignar"}</td>
                       <td className="px-4 py-3.5 text-right">
-                        <span className="text-sm font-bold text-oro-dark">{formatCOP(p.total)}</span>
+                        <span className="text-sm font-bold text-oro-dark">{formatCOP(p.totalPedido)}</span>
                       </td>
                       <td className="px-4 py-3.5">
-                        <Badge variant={estado.variant} size="sm" dot>{estado.label}</Badge>
+                        {estado && <Badge variant={estado.variant} size="sm" dot>{estado.label}</Badge>}
                       </td>
                       <td className="px-4 py-3.5">
                         <div className="flex items-center justify-center gap-1.5">
-                          <Button variant="ghost" size="sm" onClick={() => setPedidoDetalle(p)}>
+                          <Button variant="ghost" size="sm" onClick={() => verDetalle(p)}>
                             <Eye size={14}/>
                           </Button>
-                          {sigEst && (<Button variant="primary" size="sm" onClick={() => avanzarEstado(p.id)}>
+                          {sigEst && (<Button variant="primary" size="sm" onClick={() => cambiarEstado(p, sigEst)}>
                               {accionLabel[p.estado]}
                             </Button>)}
                         </div>
@@ -187,90 +262,80 @@ export default function AdminPedidos() {
             </tbody>
           </table>
         </div>
+        <div className="flex items-center justify-between px-6 py-3 border-t border-oro-light/50">
+          <p className="text-xs text-oro-brown">
+            Página {pagina} de {totalPaginas} · {total} pedidos
+          </p>
+          <div className="flex gap-2">
+            <Button variant="ghost" size="sm" disabled={pagina <= 1} onClick={() => setPagina(pagina - 1)}>Anterior</Button>
+            <Button variant="ghost" size="sm" disabled={pagina >= totalPaginas} onClick={() => setPagina(pagina + 1)}>Siguiente</Button>
+          </div>
+        </div>
       </div>
 
       {/* Detail Modal */}
-      {pedidoDetalle && (<Modal isOpen={!!pedidoDetalle} onClose={() => setPedidoDetalle(null)} title={`Pedido ${pedidoDetalle.id}`} size="lg" footer={<div className="flex flex-wrap gap-2 justify-between">
-              <div className="flex gap-2">
-                {!["entregado", "cancelado"].includes(pedidoDetalle.estado) && (<Button variant="danger" size="sm" onClick={() => cancelar(pedidoDetalle.id)}>
-                    Cancelar pedido
-                  </Button>)}
-              </div>
-              <div className="flex gap-2">
-                <Button variant="ghost" onClick={() => setPedidoDetalle(null)}>Cerrar</Button>
-                {siguienteEstado[pedidoDetalle.estado] && (<Button variant="primary" onClick={() => avanzarEstado(pedidoDetalle.id)}>
-                    {accionLabel[pedidoDetalle.estado]}
-                  </Button>)}
-              </div>
+      {pedidoSel && (<Modal isOpen={!!pedidoSel} onClose={cerrarDetalle} title={`Pedido ${pedidoSel.codigo}`} size="lg" footer={<div className="flex justify-end">
+              <Button variant="ghost" onClick={cerrarDetalle}>Cerrar</Button>
             </div>}>
-          <div className="space-y-5">
-            {/* Status + info */}
-            <div className="flex flex-wrap gap-3 items-center">
-              <Badge variant={estadoBadge[pedidoDetalle.estado].variant} dot>
-                {estadoBadge[pedidoDetalle.estado].label}
-              </Badge>
-              <span className="text-xs text-oro-brown flex items-center gap-1">
-                <Clock size={12}/>{formatFecha(pedidoDetalle.fechaCreacion)} · {formatHora(pedidoDetalle.fechaCreacion)}
-              </span>
-            </div>
-
-            {/* Client */}
-            <div className="bg-oro-cream/50 rounded-xl p-4 grid sm:grid-cols-2 gap-3">
-              <div>
-                <p className="text-[10px] font-semibold text-oro-brown uppercase tracking-wider mb-1">Cliente</p>
-                <p className="text-sm font-semibold text-oro-dark">{pedidoDetalle.clienteNombre}</p>
-                <p className="text-xs text-oro-brown flex items-center gap-1 mt-1">
-                  <Phone size={11}/>{pedidoDetalle.clienteTelefono}
-                </p>
+          {!detalle ? (<p className="text-sm text-oro-brown text-center py-8">Cargando información...</p>) : (<div className="space-y-5">
+              {/* Status + info */}
+              <div className="flex flex-wrap gap-3 items-center">
+                <Badge variant={estadoBadge[pedidoSel.estado].variant} dot>
+                  {estadoBadge[pedidoSel.estado].label}
+                </Badge>
+                <span className="text-xs text-oro-brown flex items-center gap-1">
+                  <Clock size={12}/>{formatFecha(pedidoSel.fechaCreacion)} · {formatHora(pedidoSel.fechaCreacion)}
+                </span>
               </div>
-              {pedidoDetalle.tipoEntrega === "domicilio" && (<div>
+
+              {/* Client */}
+              <div className="bg-oro-cream/50 rounded-xl p-4 grid sm:grid-cols-2 gap-3">
+                <div>
+                  <p className="text-[10px] font-semibold text-oro-brown uppercase tracking-wider mb-1">Cliente</p>
+                  <p className="text-sm font-semibold text-oro-dark">{detalle.nombreCliente}</p>
+                  <p className="text-xs text-oro-brown flex items-center gap-1 mt-1">
+                    <Phone size={11}/>{detalle.telefonoCelular ?? "—"}
+                  </p>
+                </div>
+                <div>
                   <p className="text-[10px] font-semibold text-oro-brown uppercase tracking-wider mb-1">Dirección</p>
                   <p className="text-xs text-oro-dark flex items-start gap-1">
-                    <MapPin size={12} className="mt-0.5 flex-shrink-0 text-oro-gold"/>{pedidoDetalle.clienteDireccion}
+                    <MapPin size={12} className="mt-0.5 flex-shrink-0 text-oro-gold"/>{detalle.direccion ?? "Sin dirección"}
                   </p>
-                </div>)}
-            </div>
-
-            {/* Items */}
-            <div>
-              <p className="text-[10px] font-semibold text-oro-brown uppercase tracking-wider mb-2">Ítems del pedido</p>
-              <div className="border border-oro-light rounded-xl overflow-hidden">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="bg-oro-cream/70">
-                      <th className="text-left px-4 py-2 text-[10px] font-semibold text-oro-brown uppercase">Producto</th>
-                      <th className="text-center px-4 py-2 text-[10px] font-semibold text-oro-brown uppercase">Cant.</th>
-                      <th className="text-right px-4 py-2 text-[10px] font-semibold text-oro-brown uppercase">P. Unit.</th>
-                      <th className="text-right px-4 py-2 text-[10px] font-semibold text-oro-brown uppercase">Subtotal</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-oro-cream">
-                    {pedidoDetalle.items.map((item, i) => (<tr key={i}>
-                        <td className="px-4 py-2.5 font-medium text-oro-dark">{item.nombre}</td>
-                        <td className="px-4 py-2.5 text-center text-oro-brown">{item.cantidad}</td>
-                        <td className="px-4 py-2.5 text-right text-oro-brown">{formatCOP(item.precioUnit)}</td>
-                        <td className="px-4 py-2.5 text-right font-semibold text-oro-dark">{formatCOP(item.subtotal)}</td>
-                      </tr>))}
-                  </tbody>
-                  <tfoot>
-                    <tr className="bg-oro-cream/40">
-                      <td colSpan={3} className="px-4 py-3 text-right font-semibold text-oro-dark">Total</td>
-                      <td className="px-4 py-3 text-right font-bold text-oro-gold font-display text-base">{formatCOP(pedidoDetalle.total)}</td>
-                    </tr>
-                  </tfoot>
-                </table>
+                </div>
               </div>
-            </div>
 
-            {/* Notas */}
-            {pedidoDetalle.notas && (<div className="bg-oro-amber-bg rounded-xl px-4 py-3">
-                <p className="text-[10px] font-semibold text-oro-brown uppercase tracking-wider mb-1">Notas del cliente</p>
-                <p className="text-sm text-oro-dark">{pedidoDetalle.notas}</p>
-              </div>)}
-
-            {/* Assign delivery */}
-            {pedidoDetalle.estado === "listo" && (<Select label="Asignar domiciliario" value={domiciliarioAsignado} onChange={e => setDomiciliarioAsignado(e.target.value)} options={[{ value: "", label: "Seleccionar..." }, ...domiciliarios.filter(d => d.activo).map(d => ({ value: String(d.id), label: d.nombre }))]}/>)}
-          </div>
+              {/* Items */}
+              <div>
+                <p className="text-[10px] font-semibold text-oro-brown uppercase tracking-wider mb-2">Productos del pedido</p>
+                <div className="border border-oro-light rounded-xl overflow-hidden">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="bg-oro-cream/70">
+                        <th className="text-left px-4 py-2 text-[10px] font-semibold text-oro-brown uppercase">Producto</th>
+                        <th className="text-center px-4 py-2 text-[10px] font-semibold text-oro-brown uppercase">Cant.</th>
+                        <th className="text-right px-4 py-2 text-[10px] font-semibold text-oro-brown uppercase">P. Unit.</th>
+                        <th className="text-right px-4 py-2 text-[10px] font-semibold text-oro-brown uppercase">Subtotal</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-oro-cream">
+                      {detalle.productos.map((item, i) => (<tr key={i}>
+                          <td className="px-4 py-2.5 font-medium text-oro-dark">{item.nombreProducto}</td>
+                          <td className="px-4 py-2.5 text-center text-oro-brown">{item.cantidad}</td>
+                          <td className="px-4 py-2.5 text-right text-oro-brown">{formatCOP(item.precioFijo)}</td>
+                          <td className="px-4 py-2.5 text-right font-semibold text-oro-dark">{formatCOP(item.subtotal)}</td>
+                        </tr>))}
+                    </tbody>
+                    <tfoot>
+                      <tr className="bg-oro-cream/40">
+                        <td colSpan={3} className="px-4 py-3 text-right font-semibold text-oro-dark">Total</td>
+                        <td className="px-4 py-3 text-right font-bold text-oro-gold font-display text-base">{formatCOP(detalle.totalPedido)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+            </div>)}
         </Modal>)}
 
       {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)}/>}

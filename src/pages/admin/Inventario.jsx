@@ -88,13 +88,14 @@ export default function AdminInventario() {
             return;
         try {
             const resultado = await guardarProductoPanel({
-                id: editando?.id,
-                nombre: form.nombre.trim(),
-                descripcion: form.descripcion.trim(),
-                precio: Number(form.precio),
-                stock: Number(form.stock),
-                minStock: Number(form.minStock),
-            });
+  id: editando?.id,
+  nombre: form.nombre.trim(),
+  categoria: form.categoria,
+  descripcion: form.descripcion.trim(),
+  precio: Number(form.precio),
+  stock: Number(form.stock),
+  minStock: Number(form.minStock),
+});
             await cargarProductos();
             setToast(resultado.stockActualizado
                 ? { msg: editando ? "Producto actualizado correctamente" : "Producto creado correctamente", type: "success" }

@@ -15,10 +15,8 @@ export async function obtenerDetallesPedido(idPedido) {
 }
 
 export async function obtenerProducto(idProducto) {
-  const { data } = await API.get("/productos", {
-    params: { idProducto },
-  });
-  return data[0];
+  const { data } = await API.get(`/api/v1/inventory/products/${idProducto}`);
+  return data;
 }
 
 export async function obtenerReciboPedido(idRecibo) {

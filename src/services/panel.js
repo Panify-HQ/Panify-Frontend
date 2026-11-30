@@ -3,82 +3,81 @@
 import API from "./api.js";
 import { obtenerSesionActual } from "./auth.js";
 import {
-  actualizarProducto,
+  listarProductos,
   crearProducto,
-  eliminarProducto as eliminarProductoApi,
-} from "./producto.js";
+  actualizarProducto,
+  inactivarProducto,
+} from "./inventario.js";
 import { actualizarEstadoPedido } from "./pedidos.js";
 import { obtenerRecibos, obtenerRecibo } from "./recibos.js";
 import {
   ESTADO_API,
   adaptarPedido,
-  adaptarProducto,
   adaptarRecibo,
   adaptarUsuario,
+  estadoDeStock,
 } from "../utils/adaptadores.js";
 
 const datos = (respuesta) => (Array.isArray(respuesta.data) ? respuesta.data : []);
 
 /* ─── Productos e inventario ────────────────────────────────────────────── */
 
-export async function obtenerProductosPanel() {
-  const [productos, inventarios] = await Promise.all([
-    API.get("/productos"),
-    API.get("/inventarios"),
-  ]);
-
-  return datos(productos).map((producto) =>
-    adaptarProducto(
-      producto,
-      datos(inventarios).find(
-        (i) => String(i.producto_idProducto) === String(producto.id ?? producto.idProducto),
-      ),
-    ),
-  );
-}
-
-// Guarda el producto y, si el endpoint de inventarios responde, su stock.
-// Devuelve { stockActualizado } para que la vista avise si solo se guardó el producto.
-export async function guardarProductoPanel({ id, nombre, descripcion, precio, stock, minStock }) {
-  const datosProducto = {
-    nombre,
-    descripcion,
-    precio,
-    estado: Number(stock) === 0 ? "Agotado" : "Disponible",
+// Convierte ProductoOut del backend al formato que usa la vista
+function adaptarProductoApi(p) {
+  const stock = Number(p.stock ?? 0);
+  const minStock = Number(p.stockMinimo ?? 0);
+  return {
+    id: p.id,
+    nombre: p.nombre ?? "",
+    categoria: p.categoria ?? "General",
+    precio: Number(p.precio ?? 0),
+    stock,
+    minStock,
+    unidad: "unidad",
+    descripcion: p.descripcion ?? "",
+    emoji: "🍞",
+    status: estadoDeStock(stock, minStock),
+    activo: p.estado === "ACTIVO",
   };
-
-  const guardado = id
-    ? await actualizarProducto(id, datosProducto)
-    : await crearProducto(datosProducto);
-
-  const idProducto = id ?? guardado?.id;
-
-  try {
-    const { data } = await API.get("/inventarios", {
-      params: { producto_idProducto: idProducto },
-    });
-    const inventario = Array.isArray(data) ? data[0] : null;
-
-    if (inventario) {
-      await API.patch(`/inventarios/${inventario.id}`, {
-        stockActual: Number(stock),
-        stockMinimo: Number(minStock),
-      });
-    } else {
-      await API.post("/inventarios", {
-        producto_idProducto: idProducto,
-        stockActual: Number(stock),
-        stockMinimo: Number(minStock),
-      });
-    }
-    return { stockActualizado: true };
-  } catch (error) {
-    console.error("No se pudo guardar el stock del producto:", error);
-    return { stockActualizado: false };
-  }
 }
 
-export const eliminarProductoPanel = eliminarProductoApi;
+export async function obtenerProductosPanel() {
+  const productos = await listarProductos();
+  return productos.map(adaptarProductoApi);
+}
+
+export async function guardarProductoPanel({
+  id,
+  nombre,
+  categoria,
+  descripcion,
+  precio,
+  stock,
+  minStock,
+}) {
+  if (id) {
+    await actualizarProducto(id, {
+      nombre,
+      categoria: categoria || "General",
+      precio: Number(precio),
+      stock: Number(stock),
+      stockMinimo: Number(minStock),
+    });
+  } else {
+    await crearProducto({
+      nombre,
+      categoria: categoria || "General",
+      descripcion,
+      precio: Number(precio),
+      stockInicial: Number(stock),
+    });
+  }
+  return { stockActualizado: true };
+}
+
+export async function eliminarProductoPanel(id) {
+  await inactivarProducto(id);
+}
 
 /* ─── Pedidos ───────────────────────────────────────────────────────────── */
 

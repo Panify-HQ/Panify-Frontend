@@ -4,7 +4,7 @@ import useApariencia from "../../hooks/useApariencia.js";
 import useSesion from "../../hooks/useSesion.js";
 import { cerrarSesion } from "../../services/auth.js";
 import { actualizarUsuario, obtenerPerfilUsuario, actualizarPerfilUsuario } from "../../services/users.js";
-import { Camera, Eye, EyeOff, Check, Sun, Moon, Monitor, LayoutGrid, List, AlertTriangle } from "lucide-react";
+import { Camera, Eye, EyeOff, Check, X, Sun, Moon, Monitor, LayoutGrid, List, AlertTriangle } from "lucide-react";
 import { Button, Modal } from "../../components/common/ui.jsx";
 const ACCENT_OPTIONS = [
     { key: "trigo", label: "Dorado trigo", color: "#D9903D" },
@@ -18,13 +18,60 @@ const COVER_OPTIONS = [
     { id: "croissant", src: "https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=300&h=180&fit=crop&auto=format", label: "Croissants" },
     { id: "horno", src: "https://images.unsplash.com/photo-1600430188203-bbb8dac93174?w=300&h=180&fit=crop&auto=format", label: "Horno artesanal" },
 ];
+function mensajeValidacionPerfil(campo, mensaje) {
+    if (mensaje === "Field required")
+        return "Este campo es obligatorio.";
+    if (campo === "telefono" && mensaje.includes("pattern"))
+        return "Ingresa un celular colombiano válido (10 dígitos y comienza por 3).";
+    if (campo === "correo" && mensaje.toLowerCase().includes("email"))
+        return "Ingresa un correo electrónico válido.";
+
+    const minimo = mensaje.match(/at least (\d+) characters?/i);
+    if (minimo)
+        return `Debe tener al menos ${minimo[1]} caracteres.`;
+
+    const maximo = mensaje.match(/at most (\d+) characters?/i);
+    if (maximo)
+        return `No puede superar los ${maximo[1]} caracteres.`;
+
+    return mensaje;
+}
+function obtenerErrorPerfil(error) {
+    const detalle = error.response?.data?.detail;
+    if (typeof detalle === "string")
+        return detalle;
+    if (Array.isArray(detalle)) {
+        const etiquetas = {
+            nombre: "Nombre",
+            apellido: "Apellido",
+            correo: "Correo",
+            telefono: "Teléfono",
+            direccion: "Dirección",
+        };
+        const errores = detalle
+            .filter((item) => typeof item?.msg === "string")
+            .map((item) => {
+                const campo = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : "";
+                const etiqueta = etiquetas[campo];
+                const mensaje = mensajeValidacionPerfil(campo, item.msg);
+                return etiqueta ? `${etiqueta}: ${mensaje}` : mensaje;
+            });
+        if (errores.length)
+            return errores.join(" · ");
+    }
+
+    if (error?.response)
+        return `El servidor rechazó la actualización (error ${error.response.status}).`;
+    return error?.message || "No se pudo conectar con el servidor.";
+}
 /* ─── Toast ────────────────────────────────────────────────────────────────── */
-function Toast({ msg, onHide }) {
-    return (<div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-5 py-3.5 rounded-2xl shadow-xl pop-in" style={{ background: "var(--pan-text)", color: "var(--pan-bg)" }}>
-      <div className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: "#2E7D32" }}>
-        <Check size={12} color="#fff"/>
+function Toast({ msg, onHide, type }) {
+    const error = type === "error";
+    return (<div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-5 py-3.5 rounded-2xl shadow-xl pop-in" style={{ background: error ? "#C62828" : "var(--pan-text)", color: "#fff" }}>
+      <div className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: error ? "rgba(255,255,255,0.2)" : "#2E7D32" }}>
+        {error ? <X size={12} color="#fff"/> : <Check size={12} color="#fff"/>}
       </div>
-      <span className="text-sm font-medium">{msg}</span>
+      <span className="min-w-0 max-w-md break-words text-sm font-medium">{msg}</span>
       <button onClick={onHide} className="ml-2 text-sm opacity-60 hover:opacity-100">✕</button>
     </div>);
 }
@@ -32,10 +79,11 @@ export default function Configuracion() {
     const navigate = useNavigate();
     const sesion = useSesion();
     const role = sesion?.rol ?? "cliente";
+    const usuarioId = sesion?.usuario?.idUsuario ?? sesion?.usuario?.id;
     const { theme: currentTheme, setTheme: onThemeChange, accentColor, setAccentColor: onAccentChange, textSize, setTextSize: onTextSizeChange } = useApariencia();
     async function onDeactivateAccount() {
         try {
-            await actualizarUsuario(sesion.usuario.id, { estado: "Inactivo" });
+            await actualizarUsuario(usuarioId, { estado: "Inactivo" });
             await cerrarSesion();
         }
         catch (error) {
@@ -46,7 +94,7 @@ export default function Configuracion() {
         navigate("/", { replace: true });
     }
     const [tab, setTab] = useState("perfil");
-    const [toast, setToast] = useState({ show: false, msg: "" });
+    const [toast, setToast] = useState({ show: false, msg: "", type: "success" });
     const [confirmarDesactivacion, setConfirmarDesactivacion] = useState(false);
     // Perfil state
     const [nombre, setNombre] = useState(sesion?.usuario?.nombre ?? "");
@@ -74,30 +122,33 @@ export default function Configuracion() {
     // Apariencia state
     const [catalogView, setCatalogView] = useState("grid");
     const [coverImage, setCoverImage] = useState("panaderia");
-    function showToast(msg) {
-        setToast({ show: true, msg });
-        setTimeout(() => setToast({ show: false, msg: "" }), 3200);
+    function showToast(msg, type = "success") {
+        setToast({ show: true, msg, type });
+        setTimeout(() => setToast({ show: false, msg: "", type }), 3200);
     }
     async function handleSavePerfil() {
         try {
-            if (role === "cliente") {
-                await actualizarPerfilUsuario(sesion.usuario.id, sesion.usuario.cliente_idCliente, { nombre, apellido, email, telefono, direccion, ciudad: sesion.usuario.ciudad ?? "Soacha" });
-            }
-            else {
-                await actualizarUsuario(sesion.usuario.id, { nombre, apellido, telefono });
-            }
+            await actualizarPerfilUsuario(
+                {
+                    nombre,
+                    apellido,
+                    email,
+                    telefono,
+                    ...(role === "cliente" ? { direccion } : {}),
+                },
+            );
             localStorage.setItem("usuario", JSON.stringify({ ...sesion.usuario, nombre, apellido, telefono, direccion }));
             window.dispatchEvent(new Event("usuarioActualizado"));
             showToast("Perfil actualizado correctamente");
         }
         catch (error) {
             console.error("Error al actualizar el perfil:", error);
-            showToast("No se pudo actualizar el perfil");
+            showToast(obtenerErrorPerfil(error), "error");
         }
     }
     function handleSavePwd() {
         if (!oldPwd || !newPwd)
-            return showToast("Completa los campos de contraseña");
+            return showToast("Completa los campos de contraseña", "error");
         showToast("Contraseña actualizada correctamente");
         setOldPwd("");
         setNewPwd("");
@@ -113,7 +164,7 @@ export default function Configuracion() {
     // Apply accent color to root
     const accentHex = ACCENT_OPTIONS.find(a => a.key === accentColor)?.color ?? "#D9903D";
     return (<div className="max-w-3xl mx-auto">
-      {toast.show && <Toast msg={toast.msg} onHide={() => setToast({ show: false, msg: "" })}/>}
+      {toast.show && <Toast msg={toast.msg} type={toast.type} onHide={() => setToast({ show: false, msg: "", type: toast.type })}/>}
 
       <div className="mb-6">
         <h1 className="font-display text-2xl font-bold" style={{ color: "var(--pan-text)" }}>Configuración</h1>

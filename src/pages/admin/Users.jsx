@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
 import useSesion from "../../hooks/useSesion.js";
-import API from "../../services/api.js";
 import { obtenerUsuariosPanel, obtenerPedidosPanel } from "../../services/panel.js";
 import { crearUsuario, actualizarUsuario } from "../../services/users.js";
-import { ID_POR_ROL } from "../../utils/adaptadores.js";
 import { Users, Phone, MapPin, ShoppingBag, Mail, UserPlus, Pencil, UserCheck, UserX, ShieldCheck } from "lucide-react";
 import { SearchInput, PageHeader, Badge, Button, Input, Modal, Select, Toast } from "../../components/common/ui.jsx";
 import { formatCOP } from "../../utils/formatos.js";
@@ -14,7 +12,13 @@ const rolLabel = {
     domiciliario: "Domiciliario",
     cliente: "Cliente",
 };
-const FORM_VACIO = { nombre: "", apellido: "", email: "", telefono: "", direccion: "", barrio: "", rol: "cliente", password: "" };
+const FORM_VACIO = { nombre: "", apellido: "", email: "", telefono: "", direccion: "", rol: "cliente", password: "" };
+const normalizarBusqueda = (valor) =>
+    String(valor ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim();
 export default function Usuarios() {
     const sesion = useSesion();
     const currentRole = sesion?.rol ?? "admin";
@@ -36,17 +40,40 @@ export default function Usuarios() {
     const [usuarioEditandoId, setUsuarioEditandoId] = useState(null);
     const [toast, setToast] = useState(null);
     const [nuevoUsuario, setNuevoUsuario] = useState(FORM_VACIO);
-    const usuariosFiltrados = usuarios.filter(usuario => busqueda === "" ||
-        usuario.nombre.toLowerCase().includes(busqueda.toLowerCase()) ||
-        usuario.email.toLowerCase().includes(busqueda.toLowerCase()) ||
-        usuario.telefono.includes(busqueda));
+    const consulta = normalizarBusqueda(busqueda);
+    const usuariosFiltrados = usuarios.filter((usuario) =>
+        [
+            usuario.nombre,
+            usuario.email,
+            usuario.telefono,
+            usuario.direccion,
+            usuario.barrio,
+        ].some((campo) => normalizarBusqueda(campo).includes(consulta)),
+    );
     const rolesAsignables = currentRole === "superadmin"
         ? ["cliente", "panadero", "domiciliario", "admin"]
         : ["cliente", "panadero", "domiciliario"];
-    function puedeGestionar(usuario) {
+    const rolesDelFormulario =
+        currentRole === "admin" && usuarioEditandoId !== null && nuevoUsuario.rol === "admin"
+            ? [...rolesAsignables, "admin"]
+            : rolesAsignables;
+    function puedeEditar(usuario) {
         if (usuario.rol === "superadmin")
             return false;
-        return currentRole === "superadmin" || usuario.rol !== "admin";
+        if (currentRole === "superadmin")
+            return true;
+        if (currentRole !== "admin")
+            return false;
+        return usuario.rol !== "admin" ||
+            String(usuario.id) === String(sesion?.usuario?.idUsuario ?? sesion?.usuario?.id);
+    }
+    function puedeCambiarEstado(usuario) {
+        const usuarioActualId = sesion?.usuario?.idUsuario ?? sesion?.usuario?.id;
+        if (String(usuario.id) === String(usuarioActualId) || usuario.rol === "superadmin")
+            return false;
+        if (currentRole === "superadmin")
+            return true;
+        return currentRole === "admin" && usuario.rol !== "admin";
     }
     function totalComprasCliente(clienteId) {
         return pedidos.filter(p => p.clienteId === clienteId && p.estado === "entregado").reduce((s, p) => s + p.total, 0);
@@ -60,8 +87,8 @@ export default function Usuarios() {
         setModalAbierto(true);
     }
     function abrirEditarUsuario(usuario) {
-        if (!puedeGestionar(usuario)) {
-            setToast({ message: "Solo el Superadministrador puede gestionar cuentas administrativas", type: "error" });
+        if (!puedeEditar(usuario)) {
+            setToast({ message: "No tienes permisos para editar esta cuenta", type: "error" });
             return;
         }
         setUsuarioEditandoId(usuario.id);
@@ -72,7 +99,6 @@ export default function Usuarios() {
             email: usuario.email,
             telefono: usuario.telefono,
             direccion: usuario.direccion ?? "",
-            barrio: usuario.barrio ?? "",
             rol: usuario.rol,
         });
         setModalAbierto(true);
@@ -87,8 +113,16 @@ export default function Usuarios() {
             setToast({ message: "Completa todos los campos para guardar el usuario", type: "error" });
             return;
         }
-        if (usuarioEditandoId === null && !nuevoUsuario.password.trim()) {
-            setToast({ message: "La contraseña es obligatoria para crear un usuario", type: "error" });
+        if (!/^(?:\+?57)?3\d{9}$/.test(nuevoUsuario.telefono.trim().replace(/[\s-]/g, ""))) {
+            setToast({ message: "Ingresa un celular colombiano válido", type: "error" });
+            return;
+        }
+        if (usuarioEditandoId === null && nuevoUsuario.password.trim().length < 12) {
+            setToast({ message: "La contraseña debe tener al menos 12 caracteres", type: "error" });
+            return;
+        }
+        if (nuevoUsuario.rol === "cliente" && !nuevoUsuario.direccion.trim()) {
+            setToast({ message: "La dirección de entrega es obligatoria para clientes", type: "error" });
             return;
         }
         setGuardando(true);
@@ -99,23 +133,22 @@ export default function Usuarios() {
                 correo: nuevoUsuario.email.trim(),
                 email: nuevoUsuario.email.trim(),
                 telefono: nuevoUsuario.telefono.trim(),
-                Rol_idRol: ID_POR_ROL[nuevoUsuario.rol],
             };
             if (usuarioEditandoId !== null) {
-                await actualizarUsuario(usuarioEditandoId, datos);
-                const editado = usuarios.find(u => u.id === usuarioEditandoId);
-                if (nuevoUsuario.rol === "cliente" && editado?.clienteId) {
-                    try {
-                        await API.patch(`/clientes/${editado.clienteId}`, { direccion: nuevoUsuario.direccion.trim(), barrio: nuevoUsuario.barrio.trim() });
-                    }
-                    catch (error) {
-                        console.error("No se pudo actualizar la dirección del cliente:", error);
-                    }
-                }
+                await actualizarUsuario(usuarioEditandoId, {
+                    ...datos,
+                    rol: nuevoUsuario.rol,
+                    ...(nuevoUsuario.rol === "cliente" ? { direccion: nuevoUsuario.direccion.trim() } : {}),
+                });
                 setToast({ message: "Datos del usuario actualizados", type: "success" });
             }
             else {
-                await crearUsuario({ ...datos, password: nuevoUsuario.password, direccion: nuevoUsuario.direccion.trim(), barrio: nuevoUsuario.barrio.trim(), estado: "Activo" });
+                await crearUsuario({
+                    ...datos,
+                    password: nuevoUsuario.password,
+                    rol: nuevoUsuario.rol,
+                    direccion: nuevoUsuario.direccion.trim(),
+                });
                 setToast({ message: "Usuario creado correctamente", type: "success" });
             }
             await cargar();
@@ -130,7 +163,7 @@ export default function Usuarios() {
         }
     }
     async function cambiarEstadoUsuario(usuario) {
-        if (!puedeGestionar(usuario)) {
+        if (!puedeCambiarEstado(usuario)) {
             setToast({ message: "Esta cuenta está protegida por la jerarquía de roles", type: "error" });
             return;
         }
@@ -150,10 +183,10 @@ export default function Usuarios() {
         }
     }
     return (<div className="max-w-7xl mx-auto">
-      <PageHeader title="Usuarios" subtitle={`${usuarios.length} usuarios registrados`} action={<Button variant="primary" onClick={abrirCrearUsuario}>
+      <PageHeader title="Usuarios" subtitle={`${usuarios.length} usuarios registrados`} action={["admin", "superadmin"].includes(currentRole) ? <Button variant="primary" onClick={abrirCrearUsuario}>
             <UserPlus size={16}/>
             Crear usuario
-          </Button>}/>
+          </Button> : null}/>
 
       <div className="mb-5 max-w-sm">
         <SearchInput value={busqueda} onChange={setBusqueda} placeholder="Buscar usuario..."/>
@@ -163,7 +196,8 @@ export default function Usuarios() {
         {usuariosFiltrados.map(usuario => {
             const activos = usuario.clienteId ? pedidosActivosCliente(usuario.clienteId) : 0;
             const totalCompras = usuario.clienteId ? totalComprasCliente(usuario.clienteId) : 0;
-            const gestionable = puedeGestionar(usuario);
+            const editable = puedeEditar(usuario);
+            const puedeCambiarEstadoUsuario = puedeCambiarEstado(usuario);
             return (<div key={usuario.id} className={`bg-white rounded-2xl border shadow-sm p-5 transition-all ${usuario.activo ? "border-oro-light/50 hover:shadow-md" : "border-oro-red/20 opacity-70"}`}>
               <div className="flex items-start gap-3 mb-4">
                 <div className="w-11 h-11 rounded-xl bg-oro-cream flex items-center justify-center flex-shrink-0 text-xl">
@@ -209,15 +243,15 @@ export default function Usuarios() {
                   </div>
                 </div>)}
 
-              {gestionable ? (<div className="mt-3 grid grid-cols-2 gap-2">
-                  <Button variant="ghost" size="sm" fullWidth onClick={() => abrirEditarUsuario(usuario)}>
+              {editable || puedeCambiarEstadoUsuario ? (<div className={`mt-3 grid ${editable && puedeCambiarEstadoUsuario ? "grid-cols-2" : "grid-cols-1"} gap-2`}>
+                  {editable && <Button variant="ghost" size="sm" fullWidth onClick={() => abrirEditarUsuario(usuario)}>
                     <Pencil size={14}/>
                     Editar
-                  </Button>
-                  <Button variant={usuario.activo ? "danger" : "outline"} size="sm" fullWidth onClick={() => cambiarEstadoUsuario(usuario)}>
+                  </Button>}
+                  {puedeCambiarEstadoUsuario && <Button variant={usuario.activo ? "danger" : "outline"} size="sm" fullWidth onClick={() => cambiarEstadoUsuario(usuario)}>
                     {usuario.activo ? <UserX size={14}/> : <UserCheck size={14}/>}
                     {usuario.activo ? "Desactivar" : "Activar"}
-                  </Button>
+                  </Button>}
                 </div>) : (<div className="mt-3 flex items-center justify-center gap-1.5 rounded-xl bg-oro-cream px-3 py-2 text-xs font-medium text-oro-brown">
                   <ShieldCheck size={14} className="text-oro-gold"/>
                   Cuenta protegida
@@ -247,14 +281,16 @@ export default function Usuarios() {
           <Input type="tel" label="Teléfono" value={nuevoUsuario.telefono} onChange={event => setNuevoUsuario(actual => ({ ...actual, telefono: event.target.value }))} placeholder="300 000 0000"/>
           {usuarioEditandoId === null && (<Input type="password" label="Contraseña" value={nuevoUsuario.password} onChange={event => setNuevoUsuario(actual => ({ ...actual, password: event.target.value }))} autoComplete="new-password" placeholder="Contraseña de acceso"/>)}
           <Select label="Rol" value={nuevoUsuario.rol} onChange={event => setNuevoUsuario(actual => ({ ...actual, rol: event.target.value }))} options={[
-            ...rolesAsignables.map(rol => ({ value: rol, label: rolLabel[rol] })),
+            ...rolesDelFormulario.map(rol => ({ value: rol, label: rolLabel[rol] })),
         ]}/>
+          {usuarioEditandoId !== null && currentRole === "admin" && (<p className="text-xs text-oro-brown">
+              Solo puedes asignar roles de Cliente, Panadero o Domiciliario.
+            </p>)}
           {currentRole !== "superadmin" && usuarioEditandoId === null && (<p className="text-xs text-oro-brown">
               Solo el Superadministrador puede crear cuentas con rol Administrador.
             </p>)}
           {nuevoUsuario.rol === "cliente" && (<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input label="Dirección de entrega" value={nuevoUsuario.direccion} onChange={event => setNuevoUsuario(actual => ({ ...actual, direccion: event.target.value }))} placeholder="Cra. 15 #42-18"/>
-              <Input label="Barrio" value={nuevoUsuario.barrio} onChange={event => setNuevoUsuario(actual => ({ ...actual, barrio: event.target.value }))} placeholder="Chapinero"/>
             </div>)}
         </div>
       </Modal>

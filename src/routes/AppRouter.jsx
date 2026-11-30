@@ -32,6 +32,7 @@ import Configuracion from "../pages/shared/Configuracion.jsx";
 
 const PERSONAL = ["superadmin", "administrador", "panadero", "domiciliario"];
 const GESTION = ["superadmin", "administrador"];
+const GESTION_USUARIOS = ["superadmin", "administrador"];
 const PRODUCCION = ["superadmin", "administrador", "panadero"];
 const REPARTO = ["superadmin", "administrador", "domiciliario"];
 
@@ -98,7 +99,7 @@ export default function AppRouter() {
           <Route path="pedidos" element={<Protegida roles={PRODUCCION}><Pedidos /></Protegida>} />
           <Route path="recibos" element={<Protegida roles={GESTION}><Recibos /></Protegida>} />
           <Route path="entregas" element={<Protegida roles={REPARTO}><EntregasPorRol /></Protegida>} />
-          <Route path="usuarios" element={<Protegida roles={GESTION}><Users /></Protegida>} />
+          <Route path="usuarios" element={<Protegida roles={GESTION_USUARIOS}><Users /></Protegida>} />
           <Route path="configuracion" element={<Protegida roles={PERSONAL}><Configuracion /></Protegida>} />
         </Route>
 

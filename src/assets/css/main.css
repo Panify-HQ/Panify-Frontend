@@ -142,6 +142,19 @@ body {
 .pan-input:focus { outline: none; border-color: var(--pan-accent); }
 .pan-input::placeholder { color: var(--pan-text-faint); }
 
+.admin-header-search {
+  min-width: 0;
+  padding-left: 2.5rem;
+  font-size: 0.8125rem;
+}
+.admin-header-search:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pan-accent) 20%, transparent);
+}
+.admin-header-search::placeholder {
+  color: var(--pan-text-muted);
+  opacity: 0.8;
+}
+
 /* ─── Popover animation ──────────────────────────────────────────────────────── */
 @keyframes popIn {
   from { opacity: 0; transform: translateY(-6px) scale(0.97); }

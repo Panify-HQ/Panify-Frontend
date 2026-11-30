@@ -2,6 +2,7 @@
 
 import API from "./api.js";
 import { obtenerSesionActual } from "./auth.js";
+import { obtenerUsuarios } from "./users.js";
 import {
   actualizarProducto,
   crearProducto,
@@ -83,10 +84,9 @@ export const eliminarProductoPanel = eliminarProductoApi;
 /* ─── Pedidos ───────────────────────────────────────────────────────────── */
 
 async function cargarBasePedidos() {
-  const [pedidos, clientes, usuarios, detalles, productos] = await Promise.all([
+  const [pedidos, usuarios, detalles, productos] = await Promise.all([
     API.get("/pedidos"),
-    API.get("/clientes"),
-    API.get("/users"),
+    obtenerUsuarios(),
     API.get("/detalle_pedidos"),
     API.get("/productos"),
   ]);
@@ -94,8 +94,14 @@ async function cargarBasePedidos() {
   return {
     pedidos: datos(pedidos),
     contexto: {
-      clientes: datos(clientes),
-      usuarios: datos(usuarios),
+      clientes: usuarios
+        .filter((usuario) => Number(usuario.Rol_idRol) === 5)
+        .map((usuario) => ({
+          idCliente: usuario.cliente_idCliente ?? usuario.idUsuario,
+          direccion: usuario.direccion,
+          telefono: usuario.telefono,
+        })),
+      usuarios,
       detalles: datos(detalles),
       productos: datos(productos),
     },
@@ -176,19 +182,19 @@ export async function obtenerMisRecibosPanel() {
 /* ─── Usuarios y domiciliarios ──────────────────────────────────────────── */
 
 export async function obtenerUsuariosPanel() {
-  const [usuarios, clientes] = await Promise.all([API.get("/users"), API.get("/clientes")]);
-  return datos(usuarios).map((usuario) => adaptarUsuario(usuario, datos(clientes)));
+  const usuarios = await obtenerUsuarios();
+  return usuarios.map((usuario) => adaptarUsuario(usuario, []));
 }
 
 export async function obtenerDomiciliariosPanel() {
-  const [usuarios, clientes] = await Promise.all([API.get("/users"), API.get("/clientes")]);
+  const usuarios = await obtenerUsuarios();
 
-  return datos(usuarios)
+  return usuarios
     .filter((u) => Number(u.Rol_idRol) === 4)
     .map((u) => {
-      const panel = adaptarUsuario(u, datos(clientes));
+      const panel = adaptarUsuario(u, []);
       return {
-        id: u.domiciliario_idDomiciliario ?? u.id,
+        id: u.domiciliario_idDomiciliario ?? u.idUsuario ?? u.id,
         nombre: panel.nombre,
         telefono: panel.telefono,
         activo: panel.activo,

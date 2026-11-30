@@ -21,19 +21,14 @@ export const registrarUsuario = async ({
   const nuevoUsuario = {
     nombre,
     apellido,
-    email,
     correo: email,
-    password,
-    telefono,
+    contrasena: password,
+    telefono: telefono.replace(/[\s-]/g, ""),
     direccion,
-    estado: "Activo",
-    Rol_idRol: 5,
-    cliente_idCliente: 2,
-    panadero_idPanadero: null,
-    domiciliario_idDomiciliario: null,
+    rol: "Cliente",
   };
 
-  const { data } = await API.post(`${AUTH_PATH}/register`, nuevoUsuario);
+  const { data } = await API.post("/api/v1/users/", nuevoUsuario);
   return data;
 };
 
@@ -57,6 +52,8 @@ export function obtenerSesionActual({ sincronizar = false } = {}) {
     }
   }
 
+  const usuarioGuardado = JSON.parse(localStorage.getItem("usuario") || "null");
+
   return API.get(`${AUTH_PATH}/me`).then(({ data }) => {
     const usuario = data.user ?? data.usuario ?? data.data?.user ?? data.data ?? data;
     const rolId =
@@ -76,6 +73,7 @@ export function obtenerSesionActual({ sincronizar = false } = {}) {
       nombre,
       apellido,
       correo,
+      token: usuario.token ?? usuarioGuardado?.token,
       nombreCompleto: [nombre, apellido].filter(Boolean).join(" ").trim() || correo || "Administrador",
       rol: ROLES[Number(rolId)] ?? String(rolNombre).toLowerCase(),
     };

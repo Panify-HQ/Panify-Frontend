@@ -34,7 +34,7 @@ function getFieldError(key, fields) {
         case "apellido": return fields.apellido.trim().length < 2 ? "El apellido debe tener al menos 2 caracteres." : "";
         case "correo": return !validateEmail(fields.correo) ? "Ingresa un correo válido." : "";
         case "telefono": return !validatePhone(fields.telefono) ? "Ingresa un celular colombiano válido." : "";
-        case "password": return fields.password.length < 12 ? "Mínimo 12 caracteres." : "";
+        case "password": return fields.password.length < 8 ? "Mínimo 8 caracteres." : "";
         case "confirmar": return fields.confirmar !== fields.password ? "Las contraseñas no coinciden." : "";
         case "direccion": return fields.direccion.trim().length < 5 ? "Ingresa una dirección completa." : "";
         case "terminos": return !fields.terminos ? "Debes aceptar los términos." : "";
@@ -218,7 +218,7 @@ export default function Register() {
               <div className="space-y-1.5">
                 <label htmlFor="password" className="block text-sm font-medium text-oro-dark">Contraseña</label>
                 <div className="relative">
-                  <input id="password" type={showPassword ? "text" : "password"} value={fields.password} onChange={(e) => set("password", e.target.value)} onBlur={() => touch("password")} placeholder="Mínimo 12 caracteres" autoComplete="new-password" disabled={loading} className={`w-full h-11 pl-4 pr-11 rounded-xl border text-sm bg-oro-cream/40 text-oro-dark placeholder:text-oro-brown/40 transition-colors focus:outline-none focus:ring-2 focus:ring-oro-gold/50 focus:border-oro-gold ${touched.password && getFieldError("password", fields)
+                  <input id="password" type={showPassword ? "text" : "password"} value={fields.password} onChange={(e) => set("password", e.target.value)} onBlur={() => touch("password")} placeholder="Mínimo 8 caracteres" autoComplete="new-password" disabled={loading} className={`w-full h-11 pl-4 pr-11 rounded-xl border text-sm bg-oro-cream/40 text-oro-dark placeholder:text-oro-brown/40 transition-colors focus:outline-none focus:ring-2 focus:ring-oro-gold/50 focus:border-oro-gold ${touched.password && getFieldError("password", fields)
             ? "border-oro-red/60 bg-oro-red-bg/30 focus:ring-oro-red/30 focus:border-oro-red/60"
             : touched.password && !getFieldError("password", fields)
                 ? "border-oro-green/50 bg-oro-green-bg/20"

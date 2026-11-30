@@ -117,8 +117,8 @@ export default function Usuarios() {
             setToast({ message: "Ingresa un celular colombiano válido", type: "error" });
             return;
         }
-        if (usuarioEditandoId === null && nuevoUsuario.password.trim().length < 12) {
-            setToast({ message: "La contraseña debe tener al menos 12 caracteres", type: "error" });
+        if (usuarioEditandoId === null && nuevoUsuario.password.trim().length < 8) {
+            setToast({ message: "La contraseña debe tener al menos 8 caracteres", type: "error" });
             return;
         }
         if (nuevoUsuario.rol === "cliente" && !nuevoUsuario.direccion.trim()) {

@@ -1,22 +1,96 @@
 import API from "./api.js";
-import { obtenerSesionActual } from "./auth";
+import { obtenerSesionActual } from "./auth.js";
+
+const USERS_PATH = "/api/v1/users/";
+const ROLES_POR_ID = {
+  1: "Superadmin",
+  2: "Administrador",
+  3: "Panadero",
+  4: "Domiciliario",
+  5: "Cliente",
+};
+const NOMBRES_ROL = {
+  superadmin: "Superadmin",
+  admin: "Administrador",
+  administrador: "Administrador",
+  panadero: "Panadero",
+  domiciliario: "Domiciliario",
+  cliente: "Cliente",
+};
 
 export async function obtenerUsuarios() {
-  const res = await API.get("/users");
-  return res.data;
+  const usuarios = [];
+  let skip = 0;
+  const limit = 100;
+  let pagina;
+
+  do {
+    const res = await API.get(USERS_PATH, { params: { skip, limit } });
+    if (!Array.isArray(res.data)) {
+      throw new Error("La respuesta de usuarios no contiene una lista.");
+    }
+
+    pagina = res.data;
+    usuarios.push(...pagina);
+    skip += pagina.length;
+  } while (pagina.length === limit);
+
+  return usuarios;
 }
 
 export async function crearUsuario(datosUsuario) {
-  const res = await API.post("/api/v1/auth/register", datosUsuario);
+  const rol =
+    NOMBRES_ROL[String(datosUsuario.rol ?? "").toLowerCase()] ??
+    ROLES_POR_ID[Number(datosUsuario.Rol_idRol)] ??
+    datosUsuario.rol ??
+    "Cliente";
+  const payload = {
+    nombre: datosUsuario.nombre,
+    apellido: datosUsuario.apellido,
+    correo: datosUsuario.correo ?? datosUsuario.email,
+    contrasena: datosUsuario.contrasena ?? datosUsuario.password,
+    telefono: (datosUsuario.telefono ?? "").replace(/[\s-]/g, ""),
+    rol,
+  };
+
+  if (rol === "Cliente") {
+    payload.direccion = datosUsuario.direccion?.trim();
+  } else if (rol === "Panadero") {
+    payload.perfil_panadero = { estadoActividad: "Inactivo" };
+  } else if (rol === "Domiciliario") {
+    payload.perfil_domiciliario = { estadoDisponibilidad: "Libre" };
+  }
+
+  const res = await API.post(USERS_PATH, payload);
   return res.data;
 }
 
 export async function eliminarUsuario(id) {
-  await API.delete(`/users/${id}`);
+  return actualizarUsuario(id, { estado: "Inactivo" });
 }
 
 export async function actualizarUsuario(id, datosActualizados) {
-  const res = await API.patch(`/users/${id}`, datosActualizados);
+  if ("estado" in datosActualizados) {
+    const res = await API.patch(`${USERS_PATH}${id}/status`, {
+      estado: datosActualizados.estado,
+    });
+    return res.data;
+  }
+
+  const payload = {
+    nombre: datosActualizados.nombre,
+    apellido: datosActualizados.apellido,
+    correo: datosActualizados.correo ?? datosActualizados.email,
+    telefono: datosActualizados.telefono?.replace(/[\s-]/g, ""),
+    direccion: datosActualizados.direccion,
+  };
+  if (datosActualizados.rol !== undefined) {
+    payload.rol =
+      NOMBRES_ROL[String(datosActualizados.rol).toLowerCase()] ??
+      ROLES_POR_ID[Number(datosActualizados.rol)] ??
+      datosActualizados.rol;
+  }
+  const res = await API.patch(`${USERS_PATH}${id}`, payload);
   return res.data;
 }
 
@@ -24,7 +98,12 @@ export async function actualizarUsuario(id, datosActualizados) {
 export async function obtenerPerfilUsuario(userId = null) {
   const usuario = await obtenerSesionActual({ sincronizar: true });
   const clienteIdActual = Number(
-    userId ?? usuario.cliente_idCliente ?? usuario.idCliente ?? usuario.id ?? 1
+    userId ??
+      usuario.cliente_idCliente ??
+      usuario.idCliente ??
+      usuario.idUsuario ??
+      usuario.id ??
+      1
   );
   const nombre = usuario.nombre || "";
   const apellido = usuario.apellido || "";
@@ -50,44 +129,23 @@ export async function obtenerPerfilUsuario(userId = null) {
 }
 
 // Actualizar datos personales del usuario y sincronizarlos con su cliente
-export async function actualizarPerfilUsuario(usuarioId, clienteId, datosActualizados) {
-  const [usuarioResponse, clienteResponse] = await Promise.all([
-    API.get(`/users/${usuarioId}`),
-    API.get(`/clientes/${clienteId}`),
-  ]);
+export async function actualizarPerfilUsuario(datosActualizados) {
+  const sesion = obtenerSesionActual();
+  const usuarioId = sesion?.idUsuario ?? sesion?.id;
+  if (!sesion?.token || usuarioId === undefined || usuarioId === null) {
+    throw new Error("Se requiere una sesión autenticada para actualizar el perfil.");
+  }
 
-  const usuario = usuarioResponse.data;
-  const cliente = clienteResponse.data;
-
-  const payloadUsuario = {
+  const payload = {
     nombre: datosActualizados.nombre,
     apellido: datosActualizados.apellido,
-    telefono: datosActualizados.telefono,
-    correo: datosActualizados.email,
-    email: datosActualizados.email,
+    telefono: datosActualizados.telefono?.replace(/[\s-]/g, ""),
+    correo: datosActualizados.email ?? datosActualizados.correo,
   };
-
-  const payloadCliente = {
-    email: datosActualizados.email,
-    direccion: datosActualizados.direccion,
-    ciudad: datosActualizados.ciudad,
-    telefono: datosActualizados.telefono,
-  };
-
-  const peticiones = [];
-
-  if (usuario) {
-    peticiones.push(API.patch(`/users/${usuario.id}`, payloadUsuario));
+  if (datosActualizados.direccion !== undefined) {
+    payload.direccion = datosActualizados.direccion;
   }
 
-  if (cliente) {
-    peticiones.push(API.patch(`/clientes/${cliente.id}`, payloadCliente));
-  }
-
-  if (peticiones.length === 0) {
-    throw new Error("No se encontró el usuario o cliente para actualizar");
-  }
-
-  const resultados = await Promise.all(peticiones);
-  return resultados.at(-1)?.data || null;
+  const res = await API.patch("/api/v1/auth/me", payload);
+  return res.data;
 }

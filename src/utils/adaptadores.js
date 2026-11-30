@@ -146,7 +146,9 @@ export function adaptarPedido(pedido, { clientes, usuarios, detalles, productos 
 
   const usuarioCliente =
     usuarios.find(
-      (u) => String(u.cliente_idCliente) === String(pedido.cliente_idCliente),
+      (u) =>
+        String(u.cliente_idCliente ?? u.idUsuario ?? u.id) ===
+        String(pedido.cliente_idCliente),
     ) || {};
 
   const tieneDomiciliario =
@@ -156,7 +158,7 @@ export function adaptarPedido(pedido, { clientes, usuarios, detalles, productos 
   const usuarioDomiciliario = tieneDomiciliario
     ? usuarios.find(
         (u) =>
-          String(u.domiciliario_idDomiciliario) ===
+          String(u.domiciliario_idDomiciliario ?? u.idUsuario ?? u.id) ===
           String(pedido.domiciliario_idDomiciliario),
       )
     : null;
@@ -265,24 +267,28 @@ export function adaptarRecibo(recibo, pedidosPanel = []) {
 /* ─── Usuarios ──────────────────────────────────────────────────────────── */
 
 export function adaptarUsuario(usuario, clientes) {
+  const id = usuario.idUsuario ?? usuario.id;
+  const rol = ROL_POR_ID[Number(usuario.Rol_idRol)] ?? "cliente";
+  const clienteId =
+    usuario.cliente_idCliente ?? (rol === "cliente" ? id : null);
   const cliente =
-    usuario.cliente_idCliente !== null && usuario.cliente_idCliente !== undefined
+    clienteId !== null
       ? clientes.find(
-          (c) => String(c.idCliente ?? c.id) === String(usuario.cliente_idCliente),
+          (c) => String(c.idCliente ?? c.id) === String(clienteId),
         )
       : null;
 
   return {
-    id: usuario.id,
+    id,
     nombre: [usuario.nombre, usuario.apellido].filter(Boolean).join(" ").trim(),
     nombrePila: usuario.nombre ?? "",
     apellido: usuario.apellido ?? "",
     email: usuario.correo ?? usuario.email ?? "",
     telefono: usuario.telefono ?? "",
-    rol: ROL_POR_ID[Number(usuario.Rol_idRol)] ?? "cliente",
+    rol,
     activo: String(usuario.estado ?? "Activo").toLowerCase() !== "inactivo",
-    clienteId: usuario.cliente_idCliente ?? undefined,
-    direccion: cliente?.direccion ?? "",
+    clienteId: clienteId ?? undefined,
+    direccion: usuario.direccion ?? cliente?.direccion ?? "",
     barrio: cliente?.barrio ?? "",
   };
 }

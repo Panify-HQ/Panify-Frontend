@@ -194,9 +194,9 @@ export default function AdminLayout() {
           </button>
 
           {/* Search */}
-          <div className="flex-1 max-w-md relative">
+          <div className="relative min-w-0 flex-1 max-w-md">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "var(--pan-text-faint)" }}/>
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar pedidos, clientes, productos…" className="pan-input pl-9 h-9" style={{ fontSize: "0.8125rem" }}/>
+            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar pedidos, clientes, productos…" className="pan-input admin-header-search h-9"/>
           </div>
 
           <div className="flex items-center gap-1.5 ml-auto">

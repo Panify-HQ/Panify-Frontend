@@ -51,7 +51,7 @@ export default function Catalogo() {
             const inCart = carrito.some(c => c.id === p.id);
             return (<div key={p.id} className="pan-card overflow-hidden flex flex-col">
               <div className="h-40 relative bg-oro-cream overflow-hidden">
-                <img src={imagenDeProducto(p.nombre)} alt={p.nombre} className="w-full h-full object-cover"/>
+                <img src={imagenDeProducto(p.nombre, p.imagenUrl)} alt={p.nombre} className="w-full h-full object-cover"/>
                 {p.status === "agotado" && (<div className="absolute inset-0 flex items-center justify-center" style={{ background: "rgba(0,0,0,0.5)" }}>
                     <span className="text-xs font-bold text-white px-3 py-1 rounded-full" style={{ background: "#C62828" }}>Agotado</span>
                   </div>)}

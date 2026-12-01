@@ -94,7 +94,7 @@ export default function Inicio() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           {destacados.map(p => (<div key={p.id} className="pan-card overflow-hidden">
               <div className="h-32 bg-oro-cream overflow-hidden">
-                <img src={imagenDeProducto(p.nombre)} alt={p.nombre} className="w-full h-full object-cover"/>
+                <img src={imagenDeProducto(p.nombre, p.imagenUrl)} alt={p.nombre} className="w-full h-full object-cover"/>
               </div>
               <div className="p-3">
                 <p className="text-sm font-semibold leading-tight" style={{ color: "var(--pan-text)" }}>{p.nombre}</p>

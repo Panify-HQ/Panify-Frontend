@@ -305,7 +305,7 @@ export default function LandingPage() {
                 boxShadow: "0 2px 12px rgba(62,39,35,0.06)",
             }} onMouseEnter={e => { e.currentTarget.style.transform = "translateY(-4px)"; e.currentTarget.style.boxShadow = "0 12px 32px rgba(62,39,35,0.14)"; }} onMouseLeave={e => { e.currentTarget.style.transform = ""; e.currentTarget.style.boxShadow = "0 2px 12px rgba(62,39,35,0.06)"; }}>
                 <div className="relative overflow-hidden" style={{ height: "clamp(140px, 22vw, 200px)", background: "#F0DFC8" }}>
-                  <img src={imagenDeProducto(p.nombre)} alt={p.nombre} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-108" style={{ transform: "scale(1)", transition: "transform 0.5s ease" }} onMouseEnter={e => { e.currentTarget.style.transform = "scale(1.06)"; }} onMouseLeave={e => { e.currentTarget.style.transform = "scale(1)"; }}/>
+                  <img src={imagenDeProducto(p.nombre, p.imagenUrl)} alt={p.nombre} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-108" style={{ transform: "scale(1)", transition: "transform 0.5s ease" }} onMouseEnter={e => { e.currentTarget.style.transform = "scale(1.06)"; }} onMouseLeave={e => { e.currentTarget.style.transform = "scale(1)"; }}/>
                   {/* Category badge */}
                   <span className="absolute top-3 left-3 text-[10px] font-semibold px-2 py-0.5 rounded-full" style={{ background: "rgba(62,39,35,0.65)", color: "#FFF8EE", backdropFilter: "blur(4px)" }}>
                     {p.categoria}

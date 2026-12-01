@@ -39,7 +39,7 @@ export default function Carrito() {
           <div className="lg:col-span-3 space-y-3">
             {cart.map(({ producto: p, cantidad }) => (<div key={p.id} className="pan-card p-4 flex items-center gap-4">
                 <div className="w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 bg-oro-cream">
-                  <img src={imagenDeProducto(p.nombre)} alt={p.nombre} className="w-full h-full object-cover"/>
+                  <img src={imagenDeProducto(p.nombre, p.imagenUrl)} alt={p.nombre} className="w-full h-full object-cover"/>
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold text-sm" style={{ color: "var(--pan-text)" }}>{p.nombre}</p>

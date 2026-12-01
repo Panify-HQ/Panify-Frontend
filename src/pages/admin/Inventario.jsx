@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Plus, Edit2, Trash2, Package } from "lucide-react";
 import { Button, Badge, SearchInput, Modal, Input, Textarea, PageHeader, Toast, EmptyState } from "../../components/common/ui.jsx";
 import { obtenerProductosPanel, guardarProductoPanel, eliminarProductoPanel } from "../../services/panel.js";
+import { subirImagenProducto } from "../../services/cloudinary.js";
 import { formatCOP } from "../../utils/formatos.js";
 import { estadoDeStock } from "../../utils/adaptadores.js";
 const categorias = ["Todos", "Panes", "Dulces"];
@@ -23,7 +24,7 @@ function getStatusLabel(s) {
 function computeStatus(stock, min) {
     return estadoDeStock(stock, min);
 }
-const emptyForm = { nombre: "", categoria: "Panes", precio: "", stock: "", minStock: "", unidad: "unidad", descripcion: "", emoji: "🍞" };
+const emptyForm = { nombre: "", categoria: "Panes", precio: "", stock: "", minStock: "", unidad: "unidad", descripcion: "", imagenUrl: "", emoji: "🍞" };
 export default function AdminInventario() {
     const [productos, setProductos] = useState([]);
     const [cargando, setCargando] = useState(true);
@@ -46,9 +47,17 @@ export default function AdminInventario() {
     const [modalOpen, setModalOpen] = useState(false);
     const [editando, setEditando] = useState(null);
     const [form, setForm] = useState(emptyForm);
+    const [imagenFile, setImagenFile] = useState(null);
+    const [imagenPreview, setImagenPreview] = useState("");
+    const [guardando, setGuardando] = useState(false);
     const [errors, setErrors] = useState({});
     const [toast, setToast] = useState(null);
     const [deleteConfirm, setDeleteConfirm] = useState(null);
+    useEffect(() => {
+        if (!imagenPreview.startsWith("blob:"))
+            return undefined;
+        return () => URL.revokeObjectURL(imagenPreview);
+    }, [imagenPreview]);
     const productosFiltrados = productos.filter(p => {
         const matchCat = catActiva === "Todos" || p.categoria === catActiva;
         const matchStatus = statusActivo === "Todos" ||
@@ -61,14 +70,26 @@ export default function AdminInventario() {
     function openNew() {
         setEditando(null);
         setForm(emptyForm);
+        setImagenFile(null);
+        setImagenPreview("");
         setErrors({});
         setModalOpen(true);
     }
     function openEdit(p) {
         setEditando(p);
-        setForm({ nombre: p.nombre, categoria: p.categoria, precio: String(p.precio), stock: String(p.stock), minStock: String(p.minStock), unidad: p.unidad, descripcion: p.descripcion, emoji: p.emoji });
+        setForm({ nombre: p.nombre, categoria: p.categoria, precio: String(p.precio), stock: String(p.stock), minStock: String(p.minStock), unidad: p.unidad, descripcion: p.descripcion, imagenUrl: p.imagenUrl || "", emoji: p.emoji });
+        setImagenFile(null);
+        setImagenPreview(p.imagenUrl || "");
         setErrors({});
         setModalOpen(true);
+    }
+    function seleccionarImagen(event) {
+        const archivo = event.target.files?.[0] ?? null;
+        if (!archivo)
+            return;
+        setImagenFile(archivo);
+        setImagenPreview(URL.createObjectURL(archivo));
+        setErrors(prev => ({ ...prev, imagen: "" }));
     }
     function validate() {
         const e = {};
@@ -80,13 +101,25 @@ export default function AdminInventario() {
             e.stock = "Stock inválido";
         if (!form.minStock || isNaN(Number(form.minStock)) || Number(form.minStock) < 0)
             e.minStock = "Mínimo inválido";
+        if (imagenFile && !["image/jpeg", "image/png", "image/webp"].includes(imagenFile.type))
+            e.imagen = "La imagen debe ser JPG, PNG o WebP";
+        if (imagenFile && imagenFile.size > 5 * 1024 * 1024)
+            e.imagen = "La imagen no puede superar los 5 MB";
         setErrors(e);
         return Object.keys(e).length === 0;
     }
     async function guardar() {
-        if (!validate())
+        if (!validate() || guardando)
             return;
+        setGuardando(true);
         try {
+            let imagenUrl = form.imagenUrl;
+            if (imagenFile) {
+                imagenUrl = await subirImagenProducto(imagenFile);
+                setImagenFile(null);
+                setImagenPreview(imagenUrl);
+                setForm(prev => ({ ...prev, imagenUrl }));
+            }
             const resultado = await guardarProductoPanel({
   id: editando?.id,
   nombre: form.nombre.trim(),
@@ -95,6 +128,7 @@ export default function AdminInventario() {
   precio: Number(form.precio),
   stock: Number(form.stock),
   minStock: Number(form.minStock),
+  imagenUrl,
 });
             await cargarProductos();
             setToast(resultado.stockActualizado
@@ -104,7 +138,9 @@ export default function AdminInventario() {
         }
         catch (error) {
             console.error("Error al guardar el producto:", error);
-            setToast({ msg: editando ? "No se pudo actualizar el producto" : "No se pudo agregar el producto", type: "error" });
+            setToast({ msg: error.message || (editando ? "No se pudo actualizar el producto" : "No se pudo agregar el producto"), type: "error" });
+        } finally {
+            setGuardando(false);
         }
         setTimeout(() => setToast(null), 3000);
     }
@@ -152,8 +188,8 @@ export default function AdminInventario() {
       {productosFiltrados.length === 0 ? (<EmptyState icon={<Package size={48}/>} title="Sin productos" description="No hay productos que coincidan con los filtros aplicados." action={<Button variant="outline" onClick={() => { setCatActiva("Todos"); setStatusActivo("Todos"); setBusqueda(""); }}>Limpiar filtros</Button>}/>) : (<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {productosFiltrados.map(p => (<div key={p.id} className={`bg-white rounded-2xl border shadow-sm overflow-hidden hover:shadow-md transition-all ${p.status === "agotado" ? "border-oro-red/30 opacity-80" : p.status === "stock_bajo" ? "border-oro-amber/40" : "border-oro-light/50"}`}>
               <div className={`px-5 pt-5 pb-3 flex items-start justify-between ${p.status === "agotado" ? "bg-oro-red-bg/30" : p.status === "stock_bajo" ? "bg-oro-amber-bg/30" : "bg-oro-cream/30"}`}>
-                <div>
-                  <span className="text-3xl">{p.emoji}</span>
+                <div className="flex items-center gap-3">
+                  {p.imagenUrl ? <img src={p.imagenUrl} alt={p.nombre} className="w-14 h-14 rounded-lg object-cover"/> : <span className="text-3xl">{p.emoji}</span>}
                   <p className="text-[10px] font-semibold text-oro-brown uppercase tracking-wider mt-1">{p.categoria}</p>
                 </div>
                 <Badge variant={getStatusVariant(p.status)} size="sm" dot>{getStatusLabel(p.status)}</Badge>
@@ -190,9 +226,9 @@ export default function AdminInventario() {
         </div>)}
 
       {/* Add/Edit Modal */}
-      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editando ? "Editar producto" : "Nuevo producto"} size="md" footer={<div className="flex gap-3 justify-end">
-            <Button variant="ghost" onClick={() => setModalOpen(false)}>Cancelar</Button>
-            <Button variant="primary" onClick={guardar}>{editando ? "Guardar cambios" : "Crear producto"}</Button>
+      <Modal isOpen={modalOpen} onClose={() => { if (!guardando) setModalOpen(false); }} title={editando ? "Editar producto" : "Nuevo producto"} size="md" footer={<div className="flex gap-3 justify-end">
+          <Button variant="ghost" onClick={() => setModalOpen(false)} disabled={guardando}>Cancelar</Button>
+          <Button variant="primary" onClick={guardar} disabled={guardando}>{guardando ? "Subiendo y guardando..." : editando ? "Guardar cambios" : "Crear producto"}</Button>
           </div>}>
         <div className="space-y-4">
           <Input label="Nombre del producto" value={form.nombre} onChange={e => setForm(f => ({ ...f, nombre: e.target.value }))} error={errors.nombre} placeholder="Ej. Pan Blandito"/>
@@ -202,6 +238,13 @@ export default function AdminInventario() {
             <Input label="Stock mínimo" type="number" value={form.minStock} onChange={e => setForm(f => ({ ...f, minStock: e.target.value }))} error={errors.minStock} placeholder="10"/>
           </div>
           <Textarea label="Descripción" value={form.descripcion} onChange={e => setForm(f => ({ ...f, descripcion: e.target.value }))} rows={3} placeholder="Descripción breve del producto..."/>
+          <div className="space-y-2">
+            <label className="block text-sm font-medium">Imagen del producto</label>
+            {imagenPreview && <img src={imagenPreview} alt="Vista previa del producto" className="w-full h-40 rounded-xl object-cover"/>}
+            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={seleccionarImagen} disabled={guardando} className="block w-full text-sm"/>
+            {errors.imagen && <p className="text-sm text-red-600">{errors.imagen}</p>}
+            {form.imagenUrl && <button type="button" className="text-sm text-red-600" disabled={guardando} onClick={() => { setImagenFile(null); setImagenPreview(""); setForm(prev => ({ ...prev, imagenUrl: "" })); }}>Quitar imagen</button>}
+          </div>
         </div>
       </Modal>
 

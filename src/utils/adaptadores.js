@@ -98,7 +98,9 @@ export function emojiDeProducto(nombre) {
 const IMAGEN_GENERICA =
   "https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&h=300&fit=crop&auto=format";
 
-export function imagenDeProducto(nombre) {
+export function imagenDeProducto(nombre, imagenUrl) {
+  if (typeof imagenUrl === "string" && imagenUrl.trim()) return imagenUrl;
+
   const n = sinTildes(nombre);
   if (n.includes("blandito")) return imgBlandito;
   if (n.includes("rollo")) return imgRollo;
@@ -126,6 +128,7 @@ export function adaptarProducto(producto, inventario) {
     minStock,
     unidad: "unidad",
     descripcion: producto.descripcion || "",
+    imagenUrl: producto.imagenUrl ?? null,
     emoji: emojiDeProducto(producto.nombre),
     estadoManual: producto.estado,
     status: estadoDeStock(stock, minStock, producto.estado),

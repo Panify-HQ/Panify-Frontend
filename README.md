@@ -99,6 +99,19 @@ durante el desarrollo. Los servicios solicitan rutas como `/health`,
 En producción, configura `VITE_API_URL` con la URL pública del backend y permite
 el origen del frontend en la configuración CORS del backend.
 
+### Imágenes de productos en Cloudinary
+
+Desde **Admin → Inventario**, el personal autorizado puede seleccionar una imagen
+JPG, PNG o WebP de hasta 5 MB al crear o editar un producto. El frontend solicita
+al backend una firma temporal, sube el archivo a la carpeta `panify/productos` de
+Cloudinary y guarda la URL segura en el producto. Las imágenes se reutilizan en
+el catálogo público, el catálogo del cliente y el carrito.
+
+La integración no requiere variables `VITE_CLOUDINARY_*`: el nombre de nube y la
+firma los entrega el backend, que conserva el API Secret. Consulta la sección
+“Imágenes de productos (Cloudinary)” del README del backend para configurar las
+credenciales privadas, el preset firmado y aplicar la migración de base de datos.
+
 ---
 
 ## 🌿 Flujo de trabajo en Git

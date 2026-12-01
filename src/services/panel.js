@@ -39,6 +39,7 @@ function adaptarProductoApi(p) {
     minStock,
     unidad: "unidad",
     descripcion: p.descripcion ?? "",
+    imagenUrl: p.imagenUrl ?? null,
     emoji: "🍞",
     status: estadoDeStock(stock, minStock),
     activo: p.estado === "ACTIVO",
@@ -58,6 +59,7 @@ export async function guardarProductoPanel({
   precio,
   stock,
   minStock,
+  imagenUrl,
 }) {
   if (id) {
     await actualizarProducto(id, {
@@ -66,6 +68,7 @@ export async function guardarProductoPanel({
       precio: Number(precio),
       stock: Number(stock),
       stockMinimo: Number(minStock),
+      imagenUrl: imagenUrl || "",
     });
   } else {
     await crearProducto({
@@ -74,6 +77,7 @@ export async function guardarProductoPanel({
       descripcion,
       precio: Number(precio),
       stockInicial: Number(stock),
+      imagenUrl: imagenUrl || null,
     });
   }
   return { stockActualizado: true };

@@ -6,14 +6,6 @@ const backendTarget = "http://127.0.0.1:8000";
 const backendPaths = [
   "/api",
   "/health",
-  "/productos",
-  "/pedidos",
-  "/detalles_pedidos",
-  "/detalle_pedidos",
-  "/recibos",
-  "/inventarios",
-  "/users",
-  "/clientes",
 ];
 
 export default defineConfig({

@@ -27,7 +27,7 @@ export default function DomiciliarioView() {
     const completadas = pedidos.filter(p => String(p.domiciliarioId) === String(domId) && p.estado === "entregado");
     async function marcarEntregado(p) {
         try {
-            await cambiarEstadoPedidoPanel(p.idApi, "entregado", { fechaHoraEntrega: new Date().toISOString() });
+            await cambiarEstadoPedidoPanel(p.idApi, "entregado");
             setToast({ msg: `Entrega ${p.id} marcada como completada`, type: "success" });
             await cargar();
         }

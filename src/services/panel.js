@@ -14,14 +14,15 @@ import { obtenerColaEntregas } from "./entregas.js";
 import { obtenerRecibos, obtenerRecibo } from "./recibos.js";
 import {
   ESTADO_API,
-  adaptarPedido,
   adaptarRecibo,
   adaptarUsuario,
+  aFecha,
+  estadoAClave,
   estadoDeStock,
 } from "../utils/adaptadores.js";
 import { codigoPedido } from "../utils/formatos.js";
 
-const datos = (respuesta) => (Array.isArray(respuesta.data) ? respuesta.data : []);
+const ORDERS_PATH = "/api/v1/orders";
 
 /* ─── Productos e inventario ────────────────────────────────────────────── */
 
@@ -84,34 +85,68 @@ export async function eliminarProductoPanel(id) {
 
 /* ─── Pedidos ───────────────────────────────────────────────────────────── */
 
-async function cargarBasePedidos() {
-  const [pedidos, usuarios, detalles, productos] = await Promise.all([
-    API.get("/pedidos"),
-    obtenerUsuarios(),
-    API.get("/detalle_pedidos"),
-    API.get("/productos"),
-  ]);
+function adaptarPedidoBackend(pedido) {
+  const cliente = pedido.cliente;
+  const domiciliario = pedido.domiciliario;
 
   return {
-    pedidos: datos(pedidos),
-    contexto: {
-      clientes: usuarios
-        .filter((usuario) => Number(usuario.Rol_idRol) === 5)
-        .map((usuario) => ({
-          idCliente: usuario.cliente_idCliente ?? usuario.idUsuario,
-          direccion: usuario.direccion,
-          telefono: usuario.telefono,
-        })),
-      usuarios,
-      detalles: datos(detalles),
-      productos: datos(productos),
-    },
+    id: codigoPedido(pedido.idPedido),
+    idApi: pedido.idPedido,
+    numero: pedido.idPedido,
+    clienteId: cliente.idCliente,
+    clienteNombre: [cliente.nombre, cliente.apellido].filter(Boolean).join(" ").trim() ||
+      "Cliente no registrado",
+    clienteTelefono: "N/A",
+    clienteDireccion: cliente.direccion || "Dirección no registrada",
+    items: pedido.detalles_pedido.map((item) => ({
+      productoId: item.idProducto,
+      nombre: item.nombreProducto,
+      cantidad: Number(item.cantidad),
+      precioUnit: Number(item.precioFijo),
+      subtotal: Number(item.subtotal),
+    })),
+    total: Number(pedido.total),
+    estado: estadoAClave(pedido.estadoPedido),
+    tipoEntrega: "domicilio",
+    domiciliarioId: domiciliario?.idDomiciliario,
+    domiciliarioNombre: domiciliario
+      ? [domiciliario.nombre, domiciliario.apellido].filter(Boolean).join(" ").trim()
+      : undefined,
+    fechaCreacion: aFecha(pedido.fechaHoraCreacion) ?? new Date(),
+    fechaEntrega: aFecha(pedido.fechaHoraEntregaEstimada) ?? undefined,
+    notas: "",
   };
 }
 
 export async function obtenerPedidosPanel() {
-  const { pedidos, contexto } = await cargarBasePedidos();
-  return pedidos.map((pedido) => adaptarPedido(pedido, contexto));
+  const pedidos = [];
+  let pagina = 1;
+  let total = Number.POSITIVE_INFINITY;
+
+  while (pedidos.length < total) {
+    const { data } = await API.get(ORDERS_PATH, {
+      params: { page: pagina, page_size: 100 },
+    });
+    if (!Array.isArray(data.items)) {
+      throw new Error("La respuesta de pedidos no contiene una lista de items.");
+    }
+
+    pedidos.push(...data.items);
+    total = Number(data.total);
+    if (!Number.isFinite(total)) {
+      throw new Error("La respuesta de pedidos no contiene un total válido.");
+    }
+    if (data.items.length === 0) break;
+    pagina += 1;
+  }
+
+  const pedidosConDetalle = await Promise.all(
+    pedidos.map(async ({ idPedido }) => {
+      const { data } = await API.get(`${ORDERS_PATH}/${idPedido}`);
+      return adaptarPedidoBackend(data);
+    }),
+  );
+  return pedidosConDetalle.sort((a, b) => b.fechaCreacion - a.fechaCreacion);
 }
 
 // Traducción de los valores de OrderState a las claves que usan las vistas.
@@ -153,20 +188,12 @@ export async function obtenerMisPedidosPanel() {
   const clienteId = clienteIdSesion();
   const pedidos = await obtenerPedidosPanel();
   return pedidos
-    .filter((p) => String(p.clienteId) === clienteId)
+    .filter((p) => clienteId === null || String(p.clienteId) === clienteId)
     .sort((a, b) => b.fechaCreacion - a.fechaCreacion);
 }
 
 export async function cambiarEstadoPedidoPanel(idApi, estadoClave, extra = {}) {
-  if (Object.keys(extra).length === 0) {
-    return actualizarEstadoPedido(idApi, ESTADO_API[estadoClave]);
-  }
-
-  const { data } = await API.patch(`/pedidos/${idApi}`, {
-    estadoPedido: ESTADO_API[estadoClave],
-    ...extra,
-  });
-  return data;
+  return actualizarEstadoPedido(idApi, ESTADO_API[estadoClave], extra);
 }
 
 /* ─── Recibos ───────────────────────────────────────────────────────────── */

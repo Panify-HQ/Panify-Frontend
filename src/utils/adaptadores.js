@@ -47,9 +47,9 @@ const ESTADOS_VALIDOS = [
 
 export const ESTADO_API = {
   pendiente: "Pendiente",
-  preparando: "Preparación",
+  preparando: "En preparación",
   listo: "Listo",
-  en_camino: "En Camino",
+  en_camino: "En camino",
   entregado: "Entregado",
   cancelado: "Cancelado",
 };
@@ -62,7 +62,7 @@ export function estadoAClave(estado) {
     .trim()
     .replace(/\s+/g, "_");
 
-  if (limpio === "preparacion") return "preparando";
+  if (limpio === "preparacion" || limpio === "en_preparacion") return "preparando";
   return ESTADOS_VALIDOS.includes(limpio) ? limpio : "pendiente";
 }
 

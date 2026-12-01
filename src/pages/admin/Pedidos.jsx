@@ -119,8 +119,6 @@ export default function AdminPedidos() {
         const extra = {};
         if (next === "en_camino" && domiciliarioAsignado)
             extra.domiciliario_idDomiciliario = Number(domiciliarioAsignado);
-        if (next === "entregado")
-            extra.fechaHoraEntrega = new Date().toISOString();
         try {
             await cambiarEstadoPedidoPanel(pedido.idApi, next, extra);
             showToast(`Pedido actualizado: ${accionLabel[pedido.estado]}`);

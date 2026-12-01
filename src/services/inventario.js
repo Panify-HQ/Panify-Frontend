@@ -9,11 +9,6 @@ export async function listarProductos({ categoria, buscar } = {}) {
   return data;
 }
 
-export async function obtenerProducto(id) {
-  const { data } = await API.get(`${BASE}/products/${id}`);
-  return data;
-}
-
 export async function crearProducto(datos) {
   const { data } = await API.post(`${BASE}/products`, datos);
   return data;

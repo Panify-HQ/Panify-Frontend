@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Truck, MapPin, Phone, Clock, CheckCircle, User, Eye, CalendarDays, Filter, RotateCcw } from "lucide-react";
 import { Button, Badge, Input, Select, PageHeader, Toast, Modal } from "../../components/common/ui.jsx";
 import { obtenerPedidosPanel, obtenerDomiciliariosPanel } from "../../services/panel.js";
-import { obtenerDomiciliariosEntregas, obtenerEntregasActivas, obtenerDetallePedido, cambiarEstadoEntrega, obtenerHistorialEntregas } from "../../services/entregas.js";
+import { obtenerDomiciliariosEntregas, obtenerEntregasActivas, obtenerDetallePedido, cambiarEstadoEntrega, obtenerHistorialEntregas, obtenerListosParaAsignar, asignarDomiciliario } from "../../services/entregas.js";
 import { formatCOP, formatHora } from "../../utils/formatos.js";
 import { conConteoDeEntregas } from "../../utils/adaptadores.js";
 const estadoEntregaBadge = {
@@ -10,7 +10,7 @@ const estadoEntregaBadge = {
     en_camino: { variant: "info", label: "En camino" },
     entregado: { variant: "success", label: "Entregado" },
 };
-// Valores del enum estadoDisponibilidad de la tabla domiciliarios.
+//  enum estadoDisponibilidad tabla domiciliarios.
 const estadoDomiciliarioBadge = {
     Libre: { variant: "success" },
     Ocupado: { variant: "warning" },
@@ -30,6 +30,8 @@ export default function Entregas() {
     const [domiciliariosBase, setDomiciliarios] = useState([]);
     const domiciliarios = conConteoDeEntregas(domiciliariosBase, pedidos);
     const [couriers, setCouriers] = useState([]);
+    const [listos, setListos] = useState([]);
+    const [asignaciones, setAsignaciones] = useState({});
     const [activas, setActivas] = useState([]);
     const [detalleSel, setDetalleSel] = useState(null);
     const [detalle, setDetalle] = useState(null);
@@ -98,8 +100,41 @@ export default function Entregas() {
             setCouriers([]);
         }
     }
+    async function cargarListos() {
+        try {
+            setListos(await obtenerListosParaAsignar());
+        }
+        catch (error) {
+            console.error("Error al cargar los pedidos listos:", error);
+            setListos([]);
+        }
+    }
+    async function asignarYEnviar(p) {
+        const idDomiciliario = asignaciones[p.idApi];
+        if (!idDomiciliario) {
+            avisar("Selecciona un domiciliario libre", "error");
+            return;
+        }
+        try {
+            await asignarDomiciliario(p.idApi, Number(idDomiciliario));
+        }
+        catch (error) {
+            console.error("Error al asignar el domiciliario:", error.response?.status, error.response?.data, error);
+            avisar(error.response?.data?.detail || "No se pudo asignar el domiciliario", "error");
+            cargar();
+            return;
+        }
+        avisar(`Pedido ${p.id} asignado y en camino`);
+        setAsignaciones(prev => {
+            const nuevo = { ...prev };
+            delete nuevo[p.idApi];
+            return nuevo;
+        });
+        cargar();
+    }
     async function cargar() {
         cargarCouriers();
+        cargarListos();
         cargarActivas();
         cargarHistorial(filtroAplicado);
         const [ped, dom] = await Promise.allSettled([obtenerPedidosPanel(), obtenerDomiciliariosPanel()]);
@@ -152,9 +187,9 @@ export default function Entregas() {
         setDetalle(null);
     }
     return (<div className="max-w-7xl mx-auto">
-      <PageHeader title="Entregas" subtitle={`${entregasActivas.length} activas · ${historial.total} completadas ${filtroAplicado.tipo === "fecha" && filtroAplicado.desde === hoyISO() ? "hoy" : "en el período"}`}/>
+      <PageHeader title="Entregas"/>
 
-      {/* Domiciliarios summary */}
+      {/* Domiciliarios */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
         {couriers.map(d => (<div key={d.id} className={`bg-white rounded-2xl border shadow-sm p-4 ${d.estado !== "Inactivo" ? "border-oro-light/50" : "border-oro-light/30 opacity-60"}`}>
             <div className="flex items-center gap-3 mb-3">
@@ -180,7 +215,40 @@ export default function Entregas() {
           </div>))}
       </div>
 
-      {/* Active deliveries */}
+      {/* Pedidos para asignar */}
+      <div className="mb-6">
+        <h2 className="font-semibold text-oro-dark mb-3">Listos para asignar</h2>
+        {listos.length === 0 ? (<div className="bg-white rounded-2xl border border-oro-light/50 shadow-sm p-6 text-center">
+            <p className="text-sm text-oro-brown">No hay pedidos listos para asignar</p>
+          </div>) : (<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {listos.map(p => {
+                const libres = couriers.filter(d => d.estado === "Libre");
+                return (<div key={p.idApi} className="bg-white rounded-2xl border border-oro-amber/30 shadow-sm p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-bold text-oro-gold">{p.id}</p>
+                      <p className="text-xs text-oro-dark">{p.clienteNombre}</p>
+                    </div>
+                    <p className="text-sm font-bold text-oro-dark">{formatCOP(p.total)}</p>
+                  </div>
+                  <div className="flex gap-2 items-end">
+                    <div className="flex-1">
+                      <Select label="Domiciliario" value={asignaciones[p.idApi] ?? ""} onChange={event => setAsignaciones(prev => ({ ...prev, [p.idApi]: event.target.value }))} options={[
+                          { value: "", label: libres.length ? "Seleccionar domiciliario" : "No hay domiciliarios libres" },
+                          ...libres.map(d => ({ value: String(d.id), label: d.nombre })),
+                        ]}/>
+                    </div>
+                    <Button variant="primary" size="sm" onClick={() => asignarYEnviar(p)}>
+                      <Truck size={13}/>
+                      Asignar
+                    </Button>
+                  </div>
+                </div>);
+            })}
+          </div>)}
+      </div>
+
+      {/* Pedidos activos */}
       <div className="mb-6">
         <h2 className="font-semibold text-oro-dark mb-3">Entregas activas</h2>
         {entregasActivas.length === 0 ? (<div className="bg-white rounded-2xl border border-oro-light/50 shadow-sm p-8 text-center">
@@ -242,9 +310,9 @@ export default function Entregas() {
           </div>)}
       </div>
 
-      {/* Completed deliveries */}
+      {/* Historial pedidos */}
       {(<div>
-          <h2 className="font-semibold text-oro-dark mb-3">Entregas completadas</h2>
+          <h2 className="font-semibold text-oro-dark mb-3">Consultar entregas por fech</h2>
 
           <div className="pan-card p-4 mb-4">
             <div className="flex items-center gap-2 mb-3">
@@ -252,7 +320,6 @@ export default function Entregas() {
                 <CalendarDays size={17}/>
               </div>
               <div>
-                <p className="text-sm font-semibold text-oro-dark">Consultar entregas por fecha</p>
                 <p className="text-xs text-oro-brown">Por defecto se muestran las de hoy.</p>
               </div>
             </div>
@@ -321,7 +388,7 @@ export default function Entregas() {
           </div>
         </div>)}
 
-      {/* Detail Modal */}
+      {/* Detallepedido Modal */}
       {detalleSel && (<Modal isOpen={!!detalleSel} onClose={cerrarDetalle} title={`Pedido ${detalleSel.id}`} size="lg" footer={<div className="flex justify-end">
               <Button variant="ghost" onClick={cerrarDetalle}>Cerrar</Button>
             </div>}>

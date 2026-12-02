@@ -65,7 +65,7 @@ export default function AdminPedidos() {
         if (ped.status === "fulfilled") setPedidos(ped.value);
         else {
             console.error("Error al cargar los pedidos:", ped.reason);
-            showToast("No se pudieron cargar los pedidos", "error");
+            showToast(ped.reason?.response?.data?.detail || "No se pudieron cargar los pedidos", "error");
         }
         if (dom.status === "fulfilled") setDomiciliarios(dom.value);
     }
@@ -76,6 +76,7 @@ export default function AdminPedidos() {
     const [pagina, setPagina] = useState(1);
     const [tabActivo, setTabActivo] = useState("todos");
     const [busqueda, setBusqueda] = useState("");
+    const [busquedaAplicada, setBusquedaAplicada] = useState("");
     const [pedidoSel, setPedidoSel] = useState(null);
     const [detalle, setDetalle] = useState(null);
     const [pedidoDetalle, setPedidoDetalle] = useState(null);
@@ -89,6 +90,7 @@ export default function AdminPedidos() {
         try {
             const data = await obtenerColaEntregas({
                 estadoPedido: tabActivo === "todos" ? undefined : estadoApi[tabActivo],
+                buscar: busquedaAplicada,
                 page: pagina,
                 pageSize: POR_PAGINA,
             });
@@ -102,14 +104,18 @@ export default function AdminPedidos() {
         }
         catch (error) {
             console.error("Error al cargar la cola de despacho:", error);
-            showToast("No se pudieron cargar los pedidos", "error");
+            showToast(error.response?.data?.detail || "No se pudieron cargar los pedidos", "error");
         }
     }
-    useEffect(() => { cargarCola(); }, [tabActivo, pagina]);
-    const pedidosFiltrados = cola.filter(p => {
-        const q = busqueda.toLowerCase();
-        return q === "" || p.codigo.toLowerCase().includes(q) || (p.nombreCliente ?? "").toLowerCase().includes(q);
-    });
+    useEffect(() => {
+        const espera = setTimeout(() => {
+            setBusquedaAplicada(busqueda.trim());
+            setPagina(1);
+        }, 300);
+        return () => clearTimeout(espera);
+    }, [busqueda]);
+    useEffect(() => { cargarCola(); }, [tabActivo, pagina, busquedaAplicada]);
+    const pedidosFiltrados = cola;
     const totalPaginas = Math.max(1, Math.ceil(total / POR_PAGINA));
     async function avanzarEstado(pedidoId) {
         const pedido = pedidos.find(p => p.id === pedidoId);
@@ -119,6 +125,8 @@ export default function AdminPedidos() {
         const extra = {};
         if (next === "en_camino" && domiciliarioAsignado)
             extra.domiciliario_idDomiciliario = Number(domiciliarioAsignado);
+        if (next === "entregado")
+            extra.fechaHoraEntrega = new Date().toISOString();
         try {
             await cambiarEstadoPedidoPanel(pedido.idApi, next, extra);
             showToast(`Pedido actualizado: ${accionLabel[pedido.estado]}`);
@@ -128,21 +136,6 @@ export default function AdminPedidos() {
         catch (error) {
             console.error("Error al actualizar el pedido:", error);
             showToast("No se pudo actualizar el estado del pedido", "error");
-        }
-    }
-    async function cancelar(pedidoId) {
-        const pedido = pedidos.find(p => p.id === pedidoId);
-        if (!pedido)
-            return;
-        try {
-            await cambiarEstadoPedidoPanel(pedido.idApi, "cancelado");
-            showToast("Pedido cancelado", "error");
-            setPedidoDetalle(null);
-            await cargar();
-        }
-        catch (error) {
-            console.error("Error al cancelar el pedido:", error);
-            showToast("No se pudo cancelar el pedido", "error");
         }
     }
     function countByTab(tab) {

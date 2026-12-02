@@ -1,43 +1,68 @@
 import { useEffect, useState } from "react";
 import useSesion from "../../hooks/useSesion.js";
-import { MapPin, Phone, CheckCircle, Clock, Bike, Eye, FileText } from "lucide-react";
+import { MapPin, CheckCircle, Clock, Bike, Eye, FileText } from "lucide-react";
 import { Button, Badge, Toast, PageHeader, Modal } from "../../components/common/ui.jsx";
 import {
-    obtenerPedidosPanel,
     obtenerRecibosPanel,
     obtenerReciboDetallePanel,
-    cambiarEstadoPedidoPanel,
 } from "../../services/panel.js";
+import { obtenerMiRuta, cambiarEstadoEntrega, obtenerDetallePedido, obtenerHistorialEntregas, obtenerDomiciliariosEntregas } from "../../services/entregas.js";
 import { formatCOP, formatFecha, formatHora } from "../../utils/formatos.js";
 export default function DomiciliarioView() {
     const sesion = useSesion();
-    const [pedidos, setPedidos] = useState([]);
+    const [completadasHoy, setCompletadasHoy] = useState([]);
+    const [miConteo, setMiConteo] = useState(null);
+    const [miRuta, setMiRuta] = useState([]);
     const [recibos, setRecibos] = useState([]);
     async function cargar() {
-        const [ped, rec] = await Promise.allSettled([obtenerPedidosPanel(), obtenerRecibosPanel()]);
-        if (ped.status === "fulfilled") setPedidos(ped.value);
-        else console.error("Error al cargar las entregas:", ped.reason);
+        const hoy = new Date();
+        const fechaHoy = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`;
+        const [ruta, hist, rec, mio] = await Promise.allSettled([
+            obtenerMiRuta(),
+            obtenerHistorialEntregas({ fechaInicio: fechaHoy }),
+            obtenerRecibosPanel(),
+            obtenerDomiciliariosEntregas(),
+        ]);
+        if (ruta.status === "fulfilled") setMiRuta(ruta.value);
+        else console.error("Error al cargar mi ruta:", ruta.reason);
+        if (mio.status === "fulfilled") setMiConteo(mio.value[0] ?? null);
+        else console.error("Error al cargar mis contadores:", mio.reason);
+        if (hist.status === "fulfilled") setCompletadasHoy(hist.value.items);
+        else console.error("Error al cargar las completadas:", hist.reason);
         if (rec.status === "fulfilled") setRecibos(rec.value);
     }
     useEffect(() => { cargar(); }, []);
     const [toast, setToast] = useState(null);
     const [reciboSeleccionado, setReciboSeleccionado] = useState(null);
-    const domId = sesion?.usuario?.domiciliario_idDomiciliario;
-    const misEntregas = pedidos.filter(p => String(p.domiciliarioId) === String(domId) && p.estado === "en_camino");
-    const completadas = pedidos.filter(p => String(p.domiciliarioId) === String(domId) && p.estado === "entregado");
+    const [detalleSel, setDetalleSel] = useState(null);
+    const [detalle, setDetalle] = useState(null);
+    async function verDetalle(p) {
+        setDetalleSel(p);
+        setDetalle(null);
+        try {
+            setDetalle(await obtenerDetallePedido(p.idApi));
+        }
+        catch (error) {
+            console.error("Error al cargar el detalle del pedido:", error);
+            setDetalleSel(null);
+            setToast({ msg: "No se pudo cargar el detalle del pedido", type: "error" });
+            setTimeout(() => setToast(null), 3000);
+        }
+    }
+    const misEntregas = miRuta;
+    const completadas = completadasHoy;
     async function marcarEntregado(p) {
         try {
-            await cambiarEstadoPedidoPanel(p.idApi, "entregado");
+            await cambiarEstadoEntrega(p.idApi, "Entregado");
             setToast({ msg: `Entrega ${p.id} marcada como completada`, type: "success" });
             await cargar();
         }
         catch (error) {
             console.error("Error al marcar la entrega:", error);
-            setToast({ msg: "No se pudo marcar la entrega", type: "error" });
+            setToast({ msg: error.response?.data?.detail || "No se pudo marcar la entrega", type: "error" });
         }
         setTimeout(() => setToast(null), 3000);
     }
-    const gananciasHoy = completadas.reduce((s, p) => s + p.total, 0);
     function reciboDe(pedidoId) {
         return recibos.find(r => r.pedidoId === pedidoId);
     }
@@ -55,21 +80,17 @@ export default function DomiciliarioView() {
         }
     }
     return (<div className="max-w-2xl mx-auto">
-      <PageHeader title="Mis Entregas" subtitle="Jhon Fredy Ríos · Ruta de hoy"/>
+      <PageHeader title="Mis Entregas" subtitle={`${sesion?.nombre ?? "Domiciliario"} · Ruta de hoy`}/>
 
       {/* Stats row */}
-      <div className="grid grid-cols-3 gap-3 mb-6">
+      <div className="grid grid-cols-2 gap-3 mb-6">
         <div className="bg-white rounded-2xl border border-oro-light/50 shadow-sm p-4 text-center">
           <p className="text-2xl font-bold font-display text-oro-gold">{misEntregas.length}</p>
           <p className="text-[10px] font-semibold text-oro-brown uppercase tracking-wider mt-1">Pendientes</p>
         </div>
         <div className="bg-white rounded-2xl border border-oro-light/50 shadow-sm p-4 text-center">
-          <p className="text-2xl font-bold font-display text-oro-green">{completadas.length}</p>
+          <p className="text-2xl font-bold font-display text-oro-green">{miConteo?.entregasCompletadas ?? 0}</p>
           <p className="text-[10px] font-semibold text-oro-brown uppercase tracking-wider mt-1">Completadas</p>
-        </div>
-        <div className="bg-white rounded-2xl border border-oro-light/50 shadow-sm p-4 text-center">
-          <p className="text-2xl font-bold font-display text-oro-dark">{formatCOP(gananciasHoy).replace("COP", "")}</p>
-          <p className="text-[10px] font-semibold text-oro-brown uppercase tracking-wider mt-1">Valor entregado</p>
         </div>
       </div>
 
@@ -109,10 +130,9 @@ export default function DomiciliarioView() {
                       <p className="font-semibold text-oro-dark">{p.clienteNombre}</p>
                       <p className="text-xs text-oro-brown">{p.clienteTelefono}</p>
                     </div>
-                    <a href={`tel:${p.clienteTelefono}`} className="flex items-center gap-1.5 text-xs font-semibold text-white bg-oro-green px-3 py-2 rounded-xl hover:bg-oro-green/90 transition-colors min-h-[44px]">
-                      <Phone size={13}/>
-                      Llamar
-                    </a>
+                    <button type="button" onClick={() => verDetalle(p)} title="Ver detalle del pedido" className="text-oro-blue bg-oro-blue-bg p-2 rounded-lg hover:bg-oro-blue/20 transition-colors">
+                      <Eye size={14}/>
+                    </button>
                   </div>
 
                   {/* Address */}
@@ -120,7 +140,7 @@ export default function DomiciliarioView() {
                     <MapPin size={16} className="text-oro-gold mt-0.5 flex-shrink-0"/>
                     <div>
                       <p className="text-sm font-medium text-oro-dark">{p.clienteDireccion}</p>
-                      <a href={`https://maps.google.com/?q=${encodeURIComponent(p.clienteDireccion)}`} target="_blank" rel="noopener noreferrer" className="text-xs text-oro-blue underline mt-0.5 inline-block">
+                      <a href={p.urlRutaGoogle} target="_blank" rel="noopener noreferrer" className="text-xs text-oro-blue underline mt-0.5 inline-block">
                         Abrir en Maps
                       </a>
                     </div>
@@ -184,6 +204,48 @@ export default function DomiciliarioView() {
               </div>))}
           </div>
         </div>)}
+
+      <Modal isOpen={!!detalleSel} onClose={() => { setDetalleSel(null); setDetalle(null); }} title={`Pedido ${detalleSel?.id ?? ""}`} size="md" footer={<div className="flex justify-end">
+            <Button variant="ghost" onClick={() => { setDetalleSel(null); setDetalle(null); }}>Cerrar</Button>
+          </div>}>
+        {!detalle ? (<p className="text-sm text-oro-brown text-center py-8">Cargando información...</p>) : (<div className="space-y-4">
+            <div className="grid sm:grid-cols-2 gap-3 bg-oro-cream/50 rounded-xl p-4">
+              <div>
+                <p className="text-[10px] font-semibold text-oro-brown uppercase tracking-wider mb-1">Cliente</p>
+                <p className="text-sm font-semibold text-oro-dark">{detalle.nombreCliente}</p>
+                <p className="text-xs text-oro-brown mt-1">{detalle.telefonoCelular ?? "—"}</p>
+              </div>
+              <div>
+                <p className="text-[10px] font-semibold text-oro-brown uppercase tracking-wider mb-1">Dirección</p>
+                <p className="text-xs text-oro-dark">{detalle.direccion ?? "Sin dirección"}</p>
+              </div>
+            </div>
+            <div className="border border-oro-light rounded-xl overflow-hidden">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-oro-cream/70">
+                    <th className="text-left px-4 py-2 text-[10px] font-semibold text-oro-brown uppercase">Producto</th>
+                    <th className="text-center px-4 py-2 text-[10px] font-semibold text-oro-brown uppercase">Cant.</th>
+                    <th className="text-right px-4 py-2 text-[10px] font-semibold text-oro-brown uppercase">Subtotal</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-oro-cream">
+                  {detalle.productos.map((item, i) => (<tr key={i}>
+                      <td className="px-4 py-2.5 font-medium text-oro-dark">{item.nombreProducto}</td>
+                      <td className="px-4 py-2.5 text-center text-oro-brown">{item.cantidad}</td>
+                      <td className="px-4 py-2.5 text-right font-semibold text-oro-dark">{formatCOP(item.subtotal)}</td>
+                    </tr>))}
+                </tbody>
+                <tfoot>
+                  <tr className="bg-oro-cream/40">
+                    <td colSpan={2} className="px-4 py-3 text-right font-semibold text-oro-dark">Total a cobrar</td>
+                    <td className="px-4 py-3 text-right font-bold text-oro-gold">{formatCOP(detalle.totalPedido)}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>)}
+      </Modal>
 
       <Modal isOpen={!!reciboSeleccionado} onClose={() => setReciboSeleccionado(null)} title="Recibo de la entrega" size="md" footer={<div className="flex justify-end">
             <Button variant="primary" onClick={() => setReciboSeleccionado(null)}>

@@ -6,9 +6,10 @@ const DELIVERIES_PATH = "/api/v1/deliveries";
 // Estados activos de la cola (valores exactos de OrderState en el backend).
 const ESTADOS_ACTIVOS = { "En camino": "en_camino" };
 
-export async function obtenerColaEntregas({ estadoPedido, page = 1, pageSize = 20 } = {}) {
+export async function obtenerColaEntregas({ estadoPedido, buscar, page = 1, pageSize = 20 } = {}) {
   const params = { page, page_size: pageSize };
   if (estadoPedido) params.estadoPedido = estadoPedido;
+  if (buscar) params.buscar = buscar;
   const { data } = await API.get(`${DELIVERIES_PATH}/queue`, { params });
   return {
     total: data.total,
@@ -42,6 +43,46 @@ export async function obtenerDetallePedido(idPedido) {
     })),
     totalPedido: Number(data.totalPedido),
   };
+}
+
+// Pedidos "Listo" que aún no tienen domiciliario asignado.
+export async function obtenerListosParaAsignar() {
+  const cola = await obtenerColaEntregas({ estadoPedido: "Listo", pageSize: 100 });
+  return cola.items.map((item) => ({
+    idApi: item.idPedido,
+    id: codigoPedido(item.idPedido),
+    fechaCreacion: item.fechaCreacion,
+    clienteNombre: item.nombreCliente ?? "Cliente no registrado",
+    total: item.totalPedido,
+  }));
+}
+
+// Asigna un pedido "Listo" a un domiciliario "Libre" (POST /deliveries/{id}/asignar).
+export async function asignarDomiciliario(idPedido, idDomiciliario) {
+  const { data } = await API.post(`${DELIVERIES_PATH}/${idPedido}/Assign`, {
+    domiciliario_idDomiciliario: idDomiciliario,
+  });
+  return data;
+}
+
+// Pedidos "En camino" asignados al domiciliario que ha iniciado sesión.
+export async function obtenerMiRuta() {
+  const { data } = await API.get(`${DELIVERIES_PATH}/Routes`);
+  return data.items.map((item) => ({
+    idApi: item.idPedido,
+    id: codigoPedido(item.idPedido),
+    fechaCreacion: new Date(item.fechaHoraCreacion),
+    clienteNombre: item.nombreCliente ?? "Cliente no registrado",
+    clienteTelefono: item.telefonoCelular ?? "N/A",
+    clienteDireccion: item.direccion,
+    urlRutaGoogle: item.urlRutaGoogle,
+    total: Number(item.totalPedido),
+    items: item.productos.map((p) => ({
+      nombre: p.nombreProducto,
+      cantidad: p.cantidad,
+      subtotal: Number(p.subtotal),
+    })),
+  }));
 }
 
 export async function cambiarEstadoEntrega(idPedido, estadoPedido) {

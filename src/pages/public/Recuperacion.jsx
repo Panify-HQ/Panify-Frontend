@@ -377,11 +377,7 @@ export default function Recuperacion() {
     return (<div className="min-h-screen bg-oro-cream flex flex-col items-center justify-center px-6 py-12">
       {/* Logo */}
       <div className="flex items-center gap-2.5 mb-10">
-        <div className="w-9 h-9 rounded-xl bg-oro-gold flex items-center justify-center shadow">
-          <svg viewBox="0 0 24 24" className="w-5 h-5 fill-white">
-            <path d="M12 2C8.5 2 5.5 4.5 5 8c-1.7.5-3 2-3 3.8C2 13.6 3.5 15 5.3 15H9v2H7v2h10v-2h-2v-2h3.7c1.8 0 3.3-1.4 3.3-3.2 0-1.8-1.3-3.3-3-3.8C18.5 4.5 15.5 2 12 2z"/>
-          </svg>
-        </div>
+        <img src="/img/logo-panify.png" alt="" className="w-9 h-9 object-contain"/>
         <span className="font-display text-xl font-bold text-oro-dark">Panify</span>
       </div>
 

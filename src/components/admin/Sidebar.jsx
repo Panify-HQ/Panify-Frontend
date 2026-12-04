@@ -1,4 +1,3 @@
-import logoPanify from "../../../public/img/icono-panify.png";
 import { NavLink } from "react-router-dom";
 import "../../assets/css/layout/sidebar.css";
 
@@ -10,7 +9,7 @@ export default function Sidebar() {
   return (
     <aside className="sidebar" id="sidebar">
       <div className="sidebar-logo">
-        <img src={logoPanify} alt="Logo" />
+        <img src="/img/logo-panify.png" alt="Logo Panify" />
         <h2>
           <span className="marca">
             Pani<span className="marca marca-dos">fy</span>

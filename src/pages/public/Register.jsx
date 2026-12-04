@@ -141,11 +141,7 @@ export default function Register() {
         {/* Logo */}
         <div className="relative z-10 p-10">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-oro-gold flex items-center justify-center shadow-lg">
-              <svg viewBox="0 0 24 24" className="w-6 h-6 fill-white">
-                <path d="M12 2C8.5 2 5.5 4.5 5 8c-1.7.5-3 2-3 3.8C2 13.6 3.5 15 5.3 15H9v2H7v2h10v-2h-2v-2h3.7c1.8 0 3.3-1.4 3.3-3.2 0-1.8-1.3-3.3-3-3.8C18.5 4.5 15.5 2 12 2z"/>
-              </svg>
-            </div>
+            <img src="/img/logo-panify.png" alt="" className="w-10 h-10 object-contain"/>
             <span className="font-display text-2xl font-bold text-white tracking-wide">Panify</span>
           </div>
         </div>
@@ -178,11 +174,7 @@ export default function Register() {
       <div className="flex-1 flex flex-col justify-start items-center px-6 py-10 lg:px-10 xl:px-14 overflow-y-auto">
         {/* Mobile logo */}
         <div className="flex lg:hidden items-center gap-2 mb-8">
-          <div className="w-9 h-9 rounded-xl bg-oro-gold flex items-center justify-center shadow">
-            <svg viewBox="0 0 24 24" className="w-5 h-5 fill-white">
-              <path d="M12 2C8.5 2 5.5 4.5 5 8c-1.7.5-3 2-3 3.8C2 13.6 3.5 15 5.3 15H9v2H7v2h10v-2h-2v-2h3.7c1.8 0 3.3-1.4 3.3-3.2 0-1.8-1.3-3.3-3-3.8C18.5 4.5 15.5 2 12 2z"/>
-            </svg>
-          </div>
+          <img src="/img/logo-panify.png" alt="" className="w-9 h-9 object-contain"/>
           <span className="font-display text-xl font-bold text-oro-dark">Panify</span>
         </div>
 

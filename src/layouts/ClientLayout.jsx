@@ -81,13 +81,7 @@ export default function ClientLayout() {
       <header className="fixed top-0 left-0 right-0 z-40 h-16 flex items-center px-4 md:px-8 gap-4 topbar-surface" style={{ borderBottom: "1px solid var(--pan-border)" }}>
         {/* Logo */}
         <button onClick={() => onNavigate("inicio")} className="flex items-center gap-2 flex-shrink-0">
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: "var(--pan-accent)" }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3E2723" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M17 8C8 10 5.9 16.17 3.82 19.5c.7-1.3 1.18-3.5 1.5-5.5"/>
-              <path d="M17 8a5 5 0 1 0-8.66 5"/>
-              <path d="M12.67 12.5A5 5 0 0 1 8 10"/>
-            </svg>
-          </div>
+          <img src="/img/logo-panify.png" alt="" className="w-8 h-8 object-contain"/>
           <span className="font-display italic text-lg font-semibold" style={{ color: "var(--pan-accent)" }}>Panify</span>
         </button>
 

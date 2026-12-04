@@ -53,13 +53,7 @@ function Navbar({ active, onScroll, onLogin }) {
       <div className="max-w-6xl mx-auto px-5 md:px-8 h-16 flex items-center justify-between gap-4">
         {/* Logo */}
         <button onClick={() => onScroll("inicio")} className="flex items-center gap-2.5 flex-shrink-0">
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: "#D9903D" }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3E2723" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M17 8C8 10 5.9 16.17 3.82 19.5c.7-1.3 1.18-3.5 1.5-5.5"/>
-              <path d="M17 8a5 5 0 1 0-8.66 5"/>
-              <path d="M12.67 12.5A5 5 0 0 1 8 10"/>
-            </svg>
-          </div>
+          <img src="/img/logo-panify.png" alt="" className="w-9 h-9 object-contain"/>
           <span className="font-display italic text-xl font-bold transition-colors" style={{ color: scrolled ? "#3E2723" : "#FFF8EE" }}>Panify</span>
         </button>
 
@@ -404,13 +398,7 @@ export default function LandingPage() {
           {/* Brand */}
           <div className="col-span-2 md:col-span-1">
             <div className="flex items-center gap-2.5 mb-4">
-              <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: "#D9903D" }}>
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#3E2723" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M17 8C8 10 5.9 16.17 3.82 19.5c.7-1.3 1.18-3.5 1.5-5.5"/>
-                  <path d="M17 8a5 5 0 1 0-8.66 5"/>
-                  <path d="M12.67 12.5A5 5 0 0 1 8 10"/>
-                </svg>
-              </div>
+              <img src="/img/logo-panify.png" alt="" className="w-9 h-9 object-contain"/>
               <span className="font-display italic text-xl font-bold" style={{ color: "#D9903D" }}>Panify</span>
             </div>
             <p className="text-sm leading-relaxed" style={{ color: "rgba(255,248,238,0.55)" }}>

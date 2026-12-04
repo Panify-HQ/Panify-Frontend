@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { cerrarSesion, obtenerSesionActual } from "../../services/auth.js";
 import { formatearMoneda } from "../../utils/formatearMoneda.js";
-import logoPanify from "../../assets/img/Logo Panify.png";
 
 function obtenerCarritoGuardado() {
   try {
@@ -89,7 +88,10 @@ export default function Navbar() {
             to="/"
             className="navbar-brand d-flex align-items-center gap-3 ms-3"
           >
-            <img src={logoPanify} alt="Logo Panify" className="logo" />
+            <img src="/img/logo-panify.png" alt="" className="logo" />
+            <span className="fw-bold fs-5" style={{ color: "var(--color-blanco)" }}>
+              Panify
+            </span>
           </Link>
           <button
             className="navbar-toggler"

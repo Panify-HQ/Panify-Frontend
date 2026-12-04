@@ -62,11 +62,7 @@ export default function MisRecibos() {
           <div className="flex items-start justify-between mb-6">
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: "var(--pan-accent)" }}>
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#3E2723" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M17 8C8 10 5.9 16.17 3.82 19.5c.7-1.3 1.18-3.5 1.5-5.5"/><path d="M17 8a5 5 0 1 0-8.66 5"/><path d="M12.67 12.5A5 5 0 0 1 8 10"/>
-                  </svg>
-                </div>
+                <img src="/img/logo-panify.png" alt="" className="w-7 h-7 object-contain"/>
                 <span className="font-display font-semibold" style={{ color: "var(--pan-accent)" }}>Panify</span>
               </div>
               <p className="text-xs" style={{ color: "var(--pan-text-muted)" }}>Distribuciones Oro Pan · Soacha</p>

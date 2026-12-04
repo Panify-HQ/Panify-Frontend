@@ -33,13 +33,7 @@ function Sidebar({ role, badges, currentView, onNavigate, onClose, onLogout }) {
       {/* Logo */}
       <div className="px-5 py-4 flex items-center justify-between" style={{ borderBottom: "1px solid var(--pan-sidebar-border)" }}>
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: "var(--pan-accent)" }}>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#3E2723" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M17 8C8 10 5.9 16.17 3.82 19.5c.7-1.3 1.18-3.5 1.5-5.5"/>
-              <path d="M17 8a5 5 0 1 0-8.66 5"/>
-              <path d="M12.67 12.5A5 5 0 0 1 8 10"/>
-            </svg>
-          </div>
+          <img src="/img/logo-panify.png" alt="" className="w-8 h-8 flex-shrink-0 object-contain"/>
           <div>
             <span className="font-display italic text-lg font-semibold tracking-wide" style={{ color: "var(--pan-accent)" }}>Panify</span>
             <p className="text-[9px] leading-none" style={{ color: "var(--pan-sidebar-muted)" }}>Oro Pan</p>

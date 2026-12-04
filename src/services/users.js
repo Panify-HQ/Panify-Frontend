@@ -122,7 +122,8 @@ export async function obtenerPerfilUsuario(userId = null) {
     telefono: usuario.telefono || "",
     direccion,
     ciudad,
-    avatarUrl: usuario.avatarUrl || usuario.avatar || null,
+    avatarUrl:
+      usuario.fotoPerfilUrl || usuario.avatarUrl || usuario.avatar || null,
     iniciales,
     totalPedidosRealizados: usuario.totalPedidosRealizados ?? 0,
   };
@@ -144,6 +145,9 @@ export async function actualizarPerfilUsuario(datosActualizados) {
   };
   if (datosActualizados.direccion !== undefined) {
     payload.direccion = datosActualizados.direccion;
+  }
+  if (datosActualizados.fotoPerfilUrl !== undefined) {
+    payload.fotoPerfilUrl = datosActualizados.fotoPerfilUrl;
   }
 
   const res = await API.patch("/api/v1/auth/me", payload);

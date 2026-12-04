@@ -1,11 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import useApariencia from "../../hooks/useApariencia.js";
 import useSesion from "../../hooks/useSesion.js";
 import { cerrarSesion } from "../../services/auth.js";
 import { actualizarUsuario, obtenerPerfilUsuario, actualizarPerfilUsuario } from "../../services/users.js";
+import {
+    subirFotoPerfil,
+    validarArchivoImagen,
+} from "../../services/cloudinary.js";
 import { Camera, Eye, EyeOff, Check, X, Sun, Moon, Monitor, LayoutGrid, List, AlertTriangle } from "lucide-react";
 import { Button, Modal } from "../../components/common/ui.jsx";
+import AvatarEditor from "../../components/common/AvatarEditor.jsx";
 const ACCENT_OPTIONS = [
     { key: "trigo", label: "Dorado trigo", color: "#D9903D" },
     { key: "terracota", label: "Terracota", color: "#C0654A" },
@@ -103,6 +108,15 @@ export default function Configuracion() {
     const [telefono, setTelefono] = useState(sesion?.usuario?.telefono ?? "");
     const [direccion, setDireccion] = useState(sesion?.usuario?.direccion ?? "");
     const [barrio, setBarrio] = useState(sesion?.usuario?.barrio ?? "");
+    const [fotoPerfilUrl, setFotoPerfilUrl] = useState(
+        sesion?.usuario?.fotoPerfilUrl ??
+            sesion?.usuario?.avatarUrl ??
+            sesion?.usuario?.fotoPerfil ??
+            null,
+    );
+    const [archivoFotoEdicion, setArchivoFotoEdicion] = useState(null);
+    const [subiendoFoto, setSubiendoFoto] = useState(false);
+    const fotoInputRef = useRef(null);
     useEffect(() => {
         if (role !== "cliente")
             return;
@@ -115,6 +129,18 @@ export default function Configuracion() {
         })
             .catch(error => console.error("Error al cargar el perfil:", error));
     }, [role]);
+    useEffect(() => {
+        setFotoPerfilUrl(
+            sesion?.usuario?.fotoPerfilUrl ??
+                sesion?.usuario?.avatarUrl ??
+                sesion?.usuario?.fotoPerfil ??
+                null,
+        );
+    }, [
+        sesion?.usuario?.fotoPerfilUrl,
+        sesion?.usuario?.avatarUrl,
+        sesion?.usuario?.fotoPerfil,
+    ]);
     const [oldPwd, setOldPwd] = useState("");
     const [newPwd, setNewPwd] = useState("");
     const [showOld, setShowOld] = useState(false);
@@ -146,6 +172,49 @@ export default function Configuracion() {
             showToast(obtenerErrorPerfil(error), "error");
         }
     }
+    function handleFotoPerfilSeleccionada(event) {
+        const archivo = event.target.files?.[0];
+        event.target.value = "";
+        if (!archivo)
+            return;
+
+        try {
+            validarArchivoImagen(archivo);
+            setArchivoFotoEdicion(archivo);
+        }
+        catch (error) {
+            showToast(error.message, "error");
+        }
+    }
+    async function guardarFotoPerfil(archivo) {
+        setSubiendoFoto(true);
+        try {
+            const url = await subirFotoPerfil(archivo);
+            const usuarioActualizado = await actualizarPerfilUsuario({
+                fotoPerfilUrl: url,
+            });
+            const fotoGuardada = usuarioActualizado.fotoPerfilUrl || url;
+            setFotoPerfilUrl(fotoGuardada);
+            localStorage.setItem(
+                "usuario",
+                JSON.stringify({
+                    ...(sesion?.usuario ?? {}),
+                    fotoPerfilUrl: fotoGuardada,
+                }),
+            );
+            window.dispatchEvent(new Event("usuarioActualizado"));
+            showToast("Foto de perfil actualizada correctamente");
+            return true;
+        }
+        catch (error) {
+            console.error("Error al actualizar la foto de perfil:", error);
+            showToast(obtenerErrorPerfil(error), "error");
+            return false;
+        }
+        finally {
+            setSubiendoFoto(false);
+        }
+    }
     function handleSavePwd() {
         if (!oldPwd || !newPwd)
             return showToast("Completa los campos de contraseña", "error");
@@ -165,6 +234,16 @@ export default function Configuracion() {
     const accentHex = ACCENT_OPTIONS.find(a => a.key === accentColor)?.color ?? "#D9903D";
     return (<div className="max-w-3xl mx-auto">
       {toast.show && <Toast msg={toast.msg} type={toast.type} onHide={() => setToast({ show: false, msg: "", type: toast.type })}/>}
+      {archivoFotoEdicion && (
+        <AvatarEditor
+          file={archivoFotoEdicion}
+          isUploading={subiendoFoto}
+          onClose={() => {
+            if (!subiendoFoto) setArchivoFotoEdicion(null);
+          }}
+          onConfirm={guardarFotoPerfil}
+        />
+      )}
 
       <div className="mb-6">
         <h1 className="font-display text-2xl font-bold" style={{ color: "var(--pan-text)" }}>Configuración</h1>
@@ -188,19 +267,48 @@ export default function Configuracion() {
           <div className="pan-card p-6">
             <h2 className="text-sm font-semibold mb-4" style={{ color: "var(--pan-text)" }}>Foto de perfil</h2>
             <div className="flex items-center gap-5">
+              <input
+                ref={fotoInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="sr-only"
+                onChange={handleFotoPerfilSeleccionada}
+                disabled={subiendoFoto}
+              />
               <div className="relative">
-                <div className="w-20 h-20 rounded-2xl flex items-center justify-center font-bold text-2xl text-white flex-shrink-0" style={{ background: accentHex }}>
-                  {nombre[0]}{apellido[0]}
+                <div className="group relative flex h-24 w-24 flex-shrink-0 items-center justify-center overflow-hidden rounded-full font-bold text-2xl text-white shadow-lg ring-4 ring-white/80 transition-all duration-300 hover:scale-105 hover:shadow-2xl" style={{ background: accentHex }}>
+                  {fotoPerfilUrl ? (
+                    <img
+                      src={fotoPerfilUrl}
+                      alt={`Foto de ${nombre} ${apellido}`}
+                      className="h-full w-full rounded-full object-cover transition-transform duration-300 group-hover:scale-110"
+                    />
+                  ) : (
+                    <>{nombre[0] ?? "U"}{apellido[0] ?? ""}</>
+                  )}
                 </div>
-                <button className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full flex items-center justify-center text-white shadow-md" style={{ background: "var(--pan-text)" }}>
+                <button
+                  type="button"
+                  className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full text-white shadow-lg ring-2 ring-white transition-transform duration-200 hover:scale-110 disabled:opacity-60"
+                  style={{ background: "var(--pan-text)" }}
+                  onClick={() => fotoInputRef.current?.click()}
+                  disabled={subiendoFoto}
+                  aria-label="Cambiar foto de perfil"
+                >
                   <Camera size={13}/>
                 </button>
               </div>
               <div>
                 <p className="text-sm font-medium" style={{ color: "var(--pan-text)" }}>Cambiar foto</p>
-                <p className="text-xs mt-0.5" style={{ color: "var(--pan-text-muted)" }}>JPG, PNG o WebP · máx. 2 MB</p>
-                <button className="mt-2 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors" style={{ background: "rgba(217,144,61,0.12)", color: accentHex }}>
-                  Subir imagen
+                <p className="text-xs mt-0.5" style={{ color: "var(--pan-text-muted)" }}>JPG, PNG o WebP · máx. 5 MB</p>
+                <button
+                  type="button"
+                  className="mt-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
+                  style={{ background: "rgba(217,144,61,0.12)", color: accentHex }}
+                  onClick={() => fotoInputRef.current?.click()}
+                  disabled={subiendoFoto}
+                >
+                  {subiendoFoto ? "Subiendo..." : "Elegir y editar"}
                 </button>
               </div>
             </div>

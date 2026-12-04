@@ -50,7 +50,11 @@ export default function Navbar() {
   const esCliente = usuario?.rol === "cliente";
   const nombreUsuario = usuario?.nombre || "Cliente";
   const iniciales = nombreUsuario.charAt(0).toUpperCase();
-  const fotoPerfil = usuario?.fotoPerfil || usuario?.foto || usuario?.avatar;
+  const fotoPerfil =
+    usuario?.fotoPerfilUrl ||
+    usuario?.fotoPerfil ||
+    usuario?.foto ||
+    usuario?.avatar;
 
   const handleCerrarSesion = async () => {
     try {

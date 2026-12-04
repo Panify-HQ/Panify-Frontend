@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Plus, Edit2, Trash2, Package } from "lucide-react";
 import { Button, Badge, SearchInput, Modal, Input, Textarea, PageHeader, Toast, EmptyState } from "../../components/common/ui.jsx";
 import { obtenerProductosPanel, guardarProductoPanel, eliminarProductoPanel } from "../../services/panel.js";
@@ -26,6 +27,8 @@ function computeStatus(stock, min) {
 }
 const emptyForm = { nombre: "", categoria: "Panes", precio: "", stock: "", minStock: "", unidad: "unidad", descripcion: "", imagenUrl: "", emoji: "🍞" };
 export default function AdminInventario() {
+    const [searchParams, setSearchParams] = useSearchParams();
+    const productoObjetivo = searchParams.get("productoId");
     const [productos, setProductos] = useState([]);
     const [cargando, setCargando] = useState(true);
     async function cargarProductos() {
@@ -83,6 +86,26 @@ export default function AdminInventario() {
         setErrors({});
         setModalOpen(true);
     }
+    useEffect(() => {
+        if (cargando || !productoObjetivo) return;
+        const producto = productos.find(
+            (item) => String(item.id) === productoObjetivo,
+        );
+        if (producto) {
+            openEdit(producto);
+        } else {
+            setToast({
+                msg: "El producto de la notificación ya no está disponible",
+                type: "warning",
+            });
+            window.setTimeout(() => setToast(null), 3000);
+        }
+        setSearchParams((actuales) => {
+            const siguientes = new URLSearchParams(actuales);
+            siguientes.delete("productoId");
+            return siguientes;
+        }, { replace: true });
+    }, [cargando, productoObjetivo, productos, setSearchParams]);
     function seleccionarImagen(event) {
         const archivo = event.target.files?.[0] ?? null;
         if (!archivo)

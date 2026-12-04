@@ -140,24 +140,17 @@ export default function Recibos() {
       </div>
 
       {/* Search and date filter */}
-      <div className="mb-4 flex flex-col gap-3">
-        <div className="w-full sm:max-w-sm">
-          <SearchInput value={busqueda} onChange={setBusqueda} placeholder="Buscar por recibo, pedido o cliente..."/>
-        </div>
-
-        <div className="pan-card p-4">
-          <div className="flex items-center gap-2 mb-3">
-            <div className="p-2 rounded-lg bg-oro-cream text-oro-gold">
-              <CalendarDays size={17}/>
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-oro-dark">Filtrar recibos por fecha</p>
-              <p className="text-xs text-oro-brown">Selecciona una fecha específica o un período.</p>
-            </div>
+      <div className="pan-card p-4 mb-4">
+        <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 items-end ${
+            tipoFiltroFecha === "rango"
+                ? "xl:grid-cols-[minmax(240px,1.5fr)_minmax(150px,0.8fr)_minmax(140px,0.8fr)_minmax(140px,0.8fr)_auto]"
+                : "xl:grid-cols-[minmax(240px,1.5fr)_minmax(150px,0.8fr)_minmax(160px,0.8fr)_auto]"
+        }`}>
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-semibold text-oro-dark uppercase tracking-wider">Buscar</label>
+            <SearchInput value={busqueda} onChange={setBusqueda} placeholder="Buscar por recibo, pedido o cliente..."/>
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-end">
-            <Select label="Tipo de filtro" value={tipoFiltroFecha} onChange={event => {
+          <Select label="Filtro de fecha" value={tipoFiltroFecha} onChange={event => {
             const tipo = event.target.value;
             setTipoFiltroFecha(tipo);
             if (tipo === "fecha")
@@ -166,18 +159,17 @@ export default function Recibos() {
             { value: "fecha", label: "Fecha específica" },
             { value: "rango", label: "Rango de fechas" },
         ]}/>
-            <Input type="date" label={tipoFiltroFecha === "fecha" ? "Fecha" : "Desde"} value={fechaDesde} onChange={event => setFechaDesde(event.target.value)}/>
-            {tipoFiltroFecha === "rango" && (<Input type="date" label="Hasta" value={fechaHasta} min={fechaDesde || undefined} onChange={event => setFechaHasta(event.target.value)}/>)}
-            <div className="flex gap-2 sm:col-span-2 lg:col-span-1">
-              <Button variant="primary" onClick={aplicarFiltroFecha}>
-                <Filter size={15}/>
-                Filtrar
-              </Button>
-              {filtroFechaAplicado && (<Button variant="ghost" onClick={limpiarFiltroFecha} className="px-3">
-                  <RotateCcw size={15}/>
-                  Limpiar
-                </Button>)}
-            </div>
+          <Input type="date" label={tipoFiltroFecha === "fecha" ? "Fecha" : "Desde"} value={fechaDesde} onChange={event => setFechaDesde(event.target.value)}/>
+          {tipoFiltroFecha === "rango" && (<Input type="date" label="Hasta" value={fechaHasta} min={fechaDesde || undefined} onChange={event => setFechaHasta(event.target.value)}/>)}
+          <div className="flex gap-2 sm:col-span-2 xl:col-span-1">
+            <Button variant="primary" onClick={aplicarFiltroFecha}>
+              <Filter size={15}/>
+              Filtrar
+            </Button>
+            {filtroFechaAplicado && (<Button variant="ghost" onClick={limpiarFiltroFecha} className="px-3">
+                <RotateCcw size={15}/>
+                Limpiar
+              </Button>)}
           </div>
         </div>
       </div>

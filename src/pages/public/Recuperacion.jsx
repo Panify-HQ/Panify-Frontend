@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
     recuperarPassword,
     resetearPassword,
+    verificarCodigoRecuperacion,
 } from "../../services/auth.js";
 function passwordStrength(p) {
     if (p.length === 0)
@@ -99,11 +100,17 @@ function StepEmail({ onSend }) {
     </>);
 }
 /* ── Step 2: Confirmación de envío ───────────────────────────────────────── */
-function StepSent({ email, onEnterCode }) {
+function StepSent({ email, onVerifyCode }) {
     const [resent, setResent] = useState(false);
-    const [cooldown, setCooldown] = useState(0);
-    const [loading, setLoading] = useState(false);
+    const [cooldown, setCooldown] = useState(60);
+    const [resending, setResending] = useState(false);
+    const [verifying, setVerifying] = useState(false);
+    const [codigo, setCodigo] = useState("");
+    const [touchedCode, setTouchedCode] = useState(false);
     const [errorServidor, setErrorServidor] = useState("");
+    const codeError = touchedCode && !/^\d{6}$/.test(codigo)
+        ? "Ingresa el código de 6 dígitos."
+        : "";
     useEffect(() => {
         if (cooldown <= 0)
             return;
@@ -111,19 +118,49 @@ function StepSent({ email, onEnterCode }) {
         return () => clearTimeout(t);
     }, [cooldown]);
     async function handleResend() {
-        setLoading(true);
+        setResending(true);
         setErrorServidor("");
         try {
             await recuperarPassword(email);
             setResent(true);
-            setCooldown(30);
+            setCooldown(60);
+            setCodigo("");
+            setTouchedCode(false);
         }
         catch (error) {
             console.error("Error al reenviar el código:", error);
             setErrorServidor("No se pudo reenviar el código. Inténtalo de nuevo.");
         }
         finally {
-            setLoading(false);
+            setResending(false);
+        }
+    }
+    async function handleVerifyCode(event) {
+        event.preventDefault();
+        setTouchedCode(true);
+        if (!/^\d{6}$/.test(codigo))
+            return;
+
+        setVerifying(true);
+        setErrorServidor("");
+        try {
+            await verificarCodigoRecuperacion(email, codigo);
+            onVerifyCode(codigo);
+        }
+        catch (error) {
+            console.error("Error al verificar el código:", error);
+            const detail = error.response?.data?.detail;
+            const message = Array.isArray(detail)
+                ? detail[0]?.msg
+                : typeof detail === "string"
+                    ? detail
+                    : null;
+            setErrorServidor(
+                message || "No se pudo verificar el código. Inténtalo de nuevo.",
+            );
+        }
+        finally {
+            setVerifying(false);
         }
     }
     return (<>
@@ -154,8 +191,7 @@ function StepSent({ email, onEnterCode }) {
       <div className="bg-oro-cream rounded-xl border border-oro-light px-4 py-3.5 mb-6 space-y-1.5">
         {[
             "Revisa también tu carpeta de spam.",
-            "Ingresa el código junto con tu nueva contraseña.",
-            "Si no recibes el mensaje, revisa tu carpeta de spam.",
+            "El código vence en 5 minutos y tienes hasta 3 intentos.",
         ].map((tip) => (<div key={tip} className="flex items-start gap-2 text-xs text-oro-brown">
             <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-oro-gold shrink-0 mt-0.5">
               <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
@@ -172,8 +208,45 @@ function StepSent({ email, onEnterCode }) {
 
       {errorServidor && (<p role="alert" className="text-sm text-oro-red text-center mb-3">{errorServidor}</p>)}
 
-      <button onClick={handleResend} disabled={loading || cooldown > 0} className="w-full h-11 rounded-xl border border-oro-light text-sm font-medium text-oro-brown hover:border-oro-gold hover:text-oro-dark transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-oro-gold focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed mb-3">
-        {loading ? (<span className="flex items-center justify-center gap-2">
+      <form onSubmit={handleVerifyCode} noValidate className="space-y-3 mb-3">
+        <div className="space-y-1.5">
+          <label htmlFor="fp-code" className="block text-sm font-medium text-oro-dark">
+            Código de verificación
+          </label>
+          <input
+            id="fp-code"
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            autoFocus
+            maxLength={6}
+            value={codigo}
+            onChange={(event) => {
+              setCodigo(event.target.value.replace(/\D/g, "").slice(0, 6));
+              setErrorServidor("");
+            }}
+            placeholder="Ingresa el código de 6 dígitos"
+            disabled={resending || verifying}
+            aria-invalid={Boolean(codeError)}
+            className={`w-full h-11 px-4 rounded-xl border text-sm bg-oro-cream/40 text-oro-dark placeholder:text-oro-brown/40 transition-colors focus:outline-none focus:ring-2 focus:ring-oro-gold/50 focus:border-oro-gold ${
+              codeError ? "border-oro-red/60 bg-oro-red-bg/30" : "border-oro-light"
+            }`}
+          />
+          {codeError && <p className="text-xs text-oro-red">{codeError}</p>}
+        </div>
+        <button type="submit" disabled={resending || verifying} className="w-full h-11 rounded-xl bg-oro-gold text-white font-semibold text-sm tracking-wide transition-all hover:bg-oro-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-oro-gold focus-visible:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed">
+          {verifying ? (<span className="flex items-center justify-center gap-2">
+              <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3"/>
+                <path className="opacity-80" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+              </svg>
+              Verificando…
+            </span>) : ("Confirmar código →")}
+        </button>
+      </form>
+
+      <button onClick={handleResend} disabled={resending || verifying || cooldown > 0} className="w-full h-11 rounded-xl border border-oro-light text-sm font-medium text-oro-brown hover:border-oro-gold hover:text-oro-dark transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-oro-gold focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed mb-3">
+        {resending ? (<span className="flex items-center justify-center gap-2">
             <svg className="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3"/>
               <path className="opacity-80" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
@@ -182,15 +255,10 @@ function StepSent({ email, onEnterCode }) {
           </span>) : cooldown > 0 ? (`Reenviar en ${cooldown}s`) : ("Reenviar código")}
       </button>
 
-      <button onClick={onEnterCode} disabled={loading} className="w-full h-11 rounded-xl bg-oro-gold text-white font-semibold text-sm tracking-wide transition-all hover:bg-oro-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-oro-gold focus-visible:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed">
-        Ingresar código y nueva contraseña →
-      </button>
     </>);
 }
 /* ── Step 3: Nueva contraseña ────────────────────────────────────────────── */
-function StepNewPassword({ email, onSuccess }) {
-    const [codigo, setCodigo] = useState("");
-    const [touchedCode, setTouchedCode] = useState(false);
+function StepNewPassword({ email, codigo, onSuccess, onBackToCode }) {
     const [password, setPassword] = useState("");
     const [confirmar, setConfirmar] = useState("");
     const [showPw, setShowPw] = useState(false);
@@ -203,10 +271,9 @@ function StepNewPassword({ email, onSuccess }) {
     const strength = passwordStrength(password);
     const pwError = touchedPw && password.length < 8 ? "Mínimo 8 caracteres." : "";
     const cfError = touchedCf && confirmar !== password ? "Las contraseñas no coinciden." : "";
-    const isValid = codigo.trim().length > 0 && password.length >= 8 && confirmar === password;
+    const isValid = password.length >= 8 && confirmar === password;
     async function handleSubmit(e) {
         e.preventDefault();
-        setTouchedCode(true);
         setTouchedPw(true);
         setTouchedCf(true);
         if (!isValid)
@@ -214,7 +281,7 @@ function StepNewPassword({ email, onSuccess }) {
         setLoading(true);
         setErrorServidor("");
         try {
-            await resetearPassword(email, codigo.trim(), password);
+            await resetearPassword(email, codigo, password);
             setDone(true);
         }
         catch (error) {
@@ -270,23 +337,6 @@ function StepNewPassword({ email, onSuccess }) {
 
       <form onSubmit={handleSubmit} noValidate className="space-y-5">
         {errorServidor && (<p role="alert" className="text-sm text-oro-red">{errorServidor}</p>)}
-        <div className="space-y-1.5">
-          <label htmlFor="np-code" className="block text-sm font-medium text-oro-dark">
-            Código de verificación
-          </label>
-          <input
-            id="np-code"
-            type="text"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            value={codigo}
-            onChange={(e) => setCodigo(e.target.value)}
-            placeholder="Ingresa el código recibido"
-            disabled={loading}
-            className="w-full h-11 px-4 rounded-xl border border-oro-light text-sm bg-oro-cream/40 text-oro-dark placeholder:text-oro-brown/40 transition-colors focus:outline-none focus:ring-2 focus:ring-oro-gold/50 focus:border-oro-gold"
-          />
-          {touchedCode && !codigo.trim() && (<p className="text-xs text-oro-red">El código es obligatorio.</p>)}
-        </div>
         {/* Contraseña */}
         <div className="space-y-1.5">
           <label htmlFor="np-password" className="block text-sm font-medium text-oro-dark">
@@ -366,6 +416,14 @@ function StepNewPassword({ email, onSuccess }) {
             </span>) : ("Guardar nueva contraseña")}
         </button>
       </form>
+      <button
+        type="button"
+        onClick={onBackToCode}
+        disabled={loading}
+        className="mt-4 w-full text-sm text-oro-brown hover:text-oro-dark transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-oro-gold rounded disabled:opacity-50"
+      >
+        Volver a confirmar el código
+      </button>
     </>);
 }
 export default function Recuperacion() {
@@ -373,6 +431,7 @@ export default function Recuperacion() {
     const onBack = () => navigate("/ingresar");
     const [step, setStep] = useState("email");
     const [sentEmail, setSentEmail] = useState("");
+    const [codigoVerificado, setCodigoVerificado] = useState("");
     const stepIndex = step === "email" ? 0 : step === "sent" ? 1 : 2;
     return (<div className="min-h-screen bg-oro-cream flex flex-col items-center justify-center px-6 py-12">
       {/* Logo */}
@@ -401,8 +460,8 @@ export default function Recuperacion() {
       {/* Card */}
       <div className="w-full max-w-md bg-white rounded-3xl shadow-xl shadow-oro-dark/8 border border-oro-light/60 px-8 py-10 sm:px-10">
         {step === "email" && (<StepEmail onSend={(email) => { setSentEmail(email); setStep("sent"); }}/>)}
-        {step === "sent" && (<StepSent email={sentEmail} onEnterCode={() => setStep("new-password")}/>)}
-        {step === "new-password" && (<StepNewPassword email={sentEmail} onSuccess={onBack}/>)}
+        {step === "sent" && (<StepSent email={sentEmail} onVerifyCode={(codigo) => { setCodigoVerificado(codigo); setStep("new-password"); }}/>)}
+        {step === "new-password" && (<StepNewPassword email={sentEmail} codigo={codigoVerificado} onSuccess={onBack} onBackToCode={() => { setCodigoVerificado(""); setStep("sent"); }}/>)}
 
         {/* Back link — hidden on success sub-state */}
         {!(step === "new-password") && (<button onClick={step === "email" ? onBack : () => setStep("email")} className="mt-6 w-full flex items-center justify-center gap-1.5 text-sm text-oro-brown hover:text-oro-dark transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-oro-gold rounded">

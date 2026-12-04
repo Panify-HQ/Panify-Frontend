@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Package, ChevronDown } from "lucide-react";
 import { obtenerMisPedidosPanel } from "../../services/panel.js";
 import { formatCOP, formatFecha } from "../../utils/formatos.js";
 import { ESTADO_TIMELINE, getTimelineStep } from "../../components/client/Timeline.jsx";
 export default function MisPedidos() {
+    const [searchParams, setSearchParams] = useSearchParams();
+    const pedidoObjetivo = searchParams.get("pedido");
     const [pedidos, setPedidos] = useState([]);
     const [cargando, setCargando] = useState(true);
     useEffect(() => {
@@ -13,6 +16,19 @@ export default function MisPedidos() {
             .finally(() => setCargando(false));
     }, []);
     const [expanded, setExpanded] = useState(null);
+    useEffect(() => {
+        if (cargando || !pedidoObjetivo) return;
+        const pedido = pedidos.find(
+            (item) => String(item.id).toUpperCase() === pedidoObjetivo.toUpperCase(),
+        );
+        if (!pedido) return;
+        setExpanded(pedido.id);
+        setSearchParams((actuales) => {
+            const siguientes = new URLSearchParams(actuales);
+            siguientes.delete("pedido");
+            return siguientes;
+        }, { replace: true });
+    }, [cargando, pedidoObjetivo, pedidos, setSearchParams]);
     const ESTADO_INFO = {
         pendiente: { label: "Recibido", color: "#F9A825", bg: "rgba(249,168,37,0.12)" },
         preparando: { label: "En preparación", color: "#1565C0", bg: "rgba(21,101,192,0.12)" },

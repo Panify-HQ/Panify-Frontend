@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Eye, MapPin, Phone, Clock, Truck } from "lucide-react";
 import { Button, Badge, SearchInput, Modal, Select, PageHeader, Toast } from "../../components/common/ui.jsx";
 import { obtenerPedidosPanel, obtenerDomiciliariosPanel, cambiarEstadoPedidoPanel } from "../../services/panel.js";
@@ -58,6 +59,8 @@ function adaptarPedido(item) {
     };
 }
 export default function AdminPedidos() {
+    const [searchParams, setSearchParams] = useSearchParams();
+    const pedidoObjetivo = searchParams.get("pedidoId");
     const [pedidos, setPedidos] = useState([]);
     const [domiciliarios, setDomiciliarios] = useState([]);
     async function cargar() {
@@ -75,8 +78,8 @@ export default function AdminPedidos() {
     const [conteo, setConteo] = useState({});
     const [pagina, setPagina] = useState(1);
     const [tabActivo, setTabActivo] = useState("todos");
-    const [busqueda, setBusqueda] = useState("");
-    const [busquedaAplicada, setBusquedaAplicada] = useState("");
+    const [busqueda, setBusqueda] = useState(pedidoObjetivo ?? "");
+    const [busquedaAplicada, setBusquedaAplicada] = useState(pedidoObjetivo ?? "");
     const [pedidoSel, setPedidoSel] = useState(null);
     const [detalle, setDetalle] = useState(null);
     const [pedidoDetalle, setPedidoDetalle] = useState(null);
@@ -115,6 +118,19 @@ export default function AdminPedidos() {
         return () => clearTimeout(espera);
     }, [busqueda]);
     useEffect(() => { cargarCola(); }, [tabActivo, pagina, busquedaAplicada]);
+    useEffect(() => {
+        if (!pedidoObjetivo) return;
+        const pedido = cola.find(
+            (item) => String(item.idPedido) === pedidoObjetivo,
+        );
+        if (!pedido) return;
+        void verDetalle(pedido);
+        setSearchParams((actuales) => {
+            const siguientes = new URLSearchParams(actuales);
+            siguientes.delete("pedidoId");
+            return siguientes;
+        }, { replace: true });
+    }, [cola, pedidoObjetivo, setSearchParams]);
     const pedidosFiltrados = cola;
     const totalPaginas = Math.max(1, Math.ceil(total / POR_PAGINA));
     async function avanzarEstado(pedidoId) {

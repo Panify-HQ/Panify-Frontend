@@ -81,7 +81,10 @@ export default function AppRouter() {
               </div>
             }
           />
-          <Route path="perfil" element={<Navigate to="../configuracion" replace />} />
+          <Route
+            path="perfil"
+            element={<Navigate to="../configuracion" replace />}
+          />
         </Route>
 
         {/* Panel */}
@@ -94,13 +97,62 @@ export default function AppRouter() {
           }
         >
           <Route index element={<Navigate to="dashboard" replace />} />
-          <Route path="dashboard" element={<Protegida roles={PERSONAL}><Dashboard /></Protegida>} />
-          <Route path="inventario" element={<Protegida roles={PRODUCCION}><Inventario /></Protegida>} />
-          <Route path="pedidos" element={<Protegida roles={PRODUCCION}><Pedidos /></Protegida>} />
-          <Route path="recibos" element={<Protegida roles={GESTION}><Recibos /></Protegida>} />
-          <Route path="entregas" element={<Protegida roles={REPARTO}><EntregasPorRol /></Protegida>} />
-          <Route path="usuarios" element={<Protegida roles={GESTION_USUARIOS}><Users /></Protegida>} />
-          <Route path="configuracion" element={<Protegida roles={PERSONAL}><Configuracion /></Protegida>} />
+          <Route
+            path="dashboard"
+            element={
+              <Protegida roles={PERSONAL}>
+                <Dashboard />
+              </Protegida>
+            }
+          />
+          <Route
+            path="inventario"
+            element={
+              <Protegida roles={PRODUCCION}>
+                <Inventario />
+              </Protegida>
+            }
+          />
+          <Route
+            path="pedidos"
+            element={
+              <Protegida roles={PRODUCCION}>
+                <Pedidos />
+              </Protegida>
+            }
+          />
+          <Route
+            path="recibos"
+            element={
+              <Protegida roles={GESTION}>
+                <Recibos />
+              </Protegida>
+            }
+          />
+          <Route
+            path="entregas"
+            element={
+              <Protegida roles={REPARTO}>
+                <EntregasPorRol />
+              </Protegida>
+            }
+          />
+          <Route
+            path="usuarios"
+            element={
+              <Protegida roles={GESTION_USUARIOS}>
+                <Users />
+              </Protegida>
+            }
+          />
+          <Route
+            path="configuracion"
+            element={
+              <Protegida roles={PERSONAL}>
+                <Configuracion />
+              </Protegida>
+            }
+          />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

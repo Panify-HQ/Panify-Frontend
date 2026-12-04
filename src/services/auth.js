@@ -141,6 +141,14 @@ export async function recuperarPassword(correo) {
   return data;
 }
 
+export async function verificarCodigoRecuperacion(correo, codigo) {
+  const { data } = await API.post(`${AUTH_PATH}/verify-reset-code`, {
+    correo,
+    codigo,
+  });
+  return data;
+}
+
 export async function resetearPassword(correo, codigo, nuevaContrasena) {
   const { data } = await API.post(`${AUTH_PATH}/reset-password`, {
     correo,

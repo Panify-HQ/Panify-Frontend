@@ -288,6 +288,7 @@ export function adaptarUsuario(usuario, clientes) {
     apellido: usuario.apellido ?? "",
     email: usuario.correo ?? usuario.email ?? "",
     telefono: usuario.telefono ?? "",
+    fotoPerfilUrl: usuario.fotoPerfilUrl ?? null,
     rol,
     activo: String(usuario.estado ?? "Activo").toLowerCase() !== "inactivo",
     clienteId: clienteId ?? undefined,

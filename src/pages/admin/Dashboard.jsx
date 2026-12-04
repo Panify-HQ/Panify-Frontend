@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import useSesion from "../../hooks/useSesion.js";
 import { obtenerPedidosPanel, obtenerProductosPanel, obtenerDomiciliariosPanel } from "../../services/panel.js";
-import { ShoppingBag, Package, Truck, AlertTriangle, Clock, ArrowRight, BarChart2, ChevronDown, FileDown, } from "lucide-react";
+import { ShoppingBag, Package, Truck, AlertTriangle, Clock, ArrowRight, BarChart2 } from "lucide-react";
 import { formatCOP, formatHora } from "../../utils/formatos.js";
 import { obtenerPrioridadesPedidos } from "../../services/panel.js";
 import { cambiarEstadoEntrega } from "../../services/entregas.js";
@@ -93,8 +93,6 @@ export default function Dashboard() {
     });
     const week = semanaDe(pedidos);
     const maxOrders = Math.max(1, ...week.map(d => d.orders));
-    const [reportType, setReportType] = useState("diario");
-    const [showReport, setShowReport] = useState(false);
     const hoy = pedidos.filter(p => !["cancelado"].includes(p.estado));
     const pendientes = pedidos.filter(p => p.estado === "pendiente");
     const stockBajo = productos.filter(p => p.status === "stock_bajo" || p.status === "agotado");
@@ -135,23 +133,6 @@ export default function Dashboard() {
           </p>
         </div>
 
-        {/* Generar reporte */}
-        <div className="relative flex-shrink-0">
-          <div className="flex items-center gap-0 rounded-xl overflow-hidden border" style={{ borderColor: "var(--pan-accent)" }}>
-            <button onClick={() => { alert(`Generando reporte ${reportType}…`); }} className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold transition-colors" style={{ background: "var(--pan-accent)", color: "#fff" }}>
-              <FileDown size={15}/>
-              Reporte {reportType}
-            </button>
-            <button onClick={() => setShowReport(p => !p)} className="px-2 py-2 transition-colors" style={{ background: "var(--pan-accent-hover)", color: "#fff" }}>
-              <ChevronDown size={15} style={{ transform: showReport ? "rotate(180deg)" : "" }}/>
-            </button>
-          </div>
-          {showReport && (<div className="absolute right-0 top-full mt-1 rounded-xl overflow-hidden z-10 pop-in" style={{ background: "var(--pan-surface)", border: "1px solid var(--pan-border)", boxShadow: "var(--pan-shadow-md)", minWidth: "140px" }}>
-              {["diario", "semanal", "mensual"].map(t => (<button key={t} onClick={() => { setReportType(t); setShowReport(false); }} className="w-full px-4 py-2.5 text-[13px] text-left transition-colors capitalize" style={{ color: reportType === t ? "var(--pan-accent)" : "var(--pan-text)", background: reportType === t ? "rgba(217,144,61,0.08)" : "transparent" }} onMouseEnter={e => { e.currentTarget.style.background = "var(--pan-surface-2)"; }} onMouseLeave={e => { e.currentTarget.style.background = reportType === t ? "rgba(217,144,61,0.08)" : "transparent"; }}>
-                  {t}
-                </button>))}
-            </div>)}
-        </div>
       </div>
 
       {/* Alerta de hora de cierre */}

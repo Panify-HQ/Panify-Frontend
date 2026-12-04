@@ -8,7 +8,7 @@ import {
     subirFotoPerfil,
     validarArchivoImagen,
 } from "../../services/cloudinary.js";
-import { Camera, Eye, EyeOff, Check, X, Sun, Moon, Monitor, LayoutGrid, List, AlertTriangle } from "lucide-react";
+import { Camera, Eye, EyeOff, Check, X, Sun, Moon, Monitor, LayoutGrid, List, AlertTriangle, Trash2 } from "lucide-react";
 import { Button, Modal } from "../../components/common/ui.jsx";
 import AvatarEditor from "../../components/common/AvatarEditor.jsx";
 const ACCENT_OPTIONS = [
@@ -188,28 +188,66 @@ export default function Configuracion() {
     }
     async function guardarFotoPerfil(archivo) {
         setSubiendoFoto(true);
+        let url;
         try {
-            const url = await subirFotoPerfil(archivo);
+            url = await subirFotoPerfil(archivo);
             const usuarioActualizado = await actualizarPerfilUsuario({
                 fotoPerfilUrl: url,
             });
             const fotoGuardada = usuarioActualizado.fotoPerfilUrl || url;
-            setFotoPerfilUrl(fotoGuardada);
-            localStorage.setItem(
-                "usuario",
-                JSON.stringify({
-                    ...(sesion?.usuario ?? {}),
-                    fotoPerfilUrl: fotoGuardada,
-                }),
-            );
-            window.dispatchEvent(new Event("usuarioActualizado"));
+            sincronizarFotoPerfil(fotoGuardada);
             showToast("Foto de perfil actualizada correctamente");
             return true;
         }
         catch (error) {
             console.error("Error al actualizar la foto de perfil:", error);
+            const detalle = error.response?.data?.detail;
+            if (detalle?.profileUpdated && url) {
+                sincronizarFotoPerfil(url);
+                showToast(detalle.message, "error");
+                return true;
+            }
             showToast(obtenerErrorPerfil(error), "error");
             return false;
+        }
+        finally {
+            setSubiendoFoto(false);
+        }
+    }
+    function sincronizarFotoPerfil(url) {
+        setFotoPerfilUrl(url);
+        if (sesion?.usuario) {
+            localStorage.setItem(
+                "usuario",
+                JSON.stringify({ ...sesion.usuario, fotoPerfilUrl: url }),
+            );
+            window.dispatchEvent(new Event("usuarioActualizado"));
+        }
+    }
+    async function eliminarFotoPerfil() {
+        if (!fotoPerfilUrl || subiendoFoto)
+            return;
+        if (!window.confirm("¿Quieres eliminar tu foto de perfil?"))
+            return;
+
+        setSubiendoFoto(true);
+        try {
+            const usuarioActualizado = await actualizarPerfilUsuario({
+                fotoPerfilUrl: null,
+            });
+            sincronizarFotoPerfil(usuarioActualizado.fotoPerfilUrl ?? null);
+            showToast("Foto de perfil eliminada correctamente");
+        }
+        catch (error) {
+            console.error("Error al eliminar la foto de perfil:", error);
+            const detalle = error.response?.data?.detail;
+            if (detalle?.profileUpdated) {
+                sincronizarFotoPerfil(null);
+                showToast(detalle.message, "error");
+            }
+            else {
+                showToast(obtenerErrorPerfil(error), "error");
+            }
         }
         finally {
             setSubiendoFoto(false);
@@ -297,6 +335,19 @@ export default function Configuracion() {
                 >
                   <Camera size={13}/>
                 </button>
+                {fotoPerfilUrl && (
+                  <button
+                    type="button"
+                    className="absolute right-0 top-0 flex h-8 w-8 items-center justify-center rounded-full text-white shadow-lg ring-2 ring-white transition-transform duration-200 hover:scale-110 disabled:opacity-60"
+                    style={{ background: "#C62828" }}
+                    onClick={eliminarFotoPerfil}
+                    disabled={subiendoFoto}
+                    aria-label="Eliminar foto de perfil"
+                    title="Eliminar foto de perfil"
+                  >
+                    <Trash2 size={13}/>
+                  </button>
+                )}
               </div>
               <div>
                 <p className="text-sm font-medium" style={{ color: "var(--pan-text)" }}>Cambiar foto</p>

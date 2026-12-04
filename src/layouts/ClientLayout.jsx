@@ -39,9 +39,15 @@ export default function ClientLayout() {
     const navigate = useNavigate();
     const location = useLocation();
     const { totalUnidades: cartCount } = useCarrito();
-    const { notificaciones } = useNotificaciones("cliente");
+    const {
+        notificaciones,
+        error: errorNotificaciones,
+        marcarLeida,
+        marcarTodasLeidas,
+        eliminar,
+    } = useNotificaciones("cliente");
     const currentView = location.pathname.split("/")[2] ?? "inicio";
-    const user = { initials: sesion?.iniciales ?? "U", name: sesion?.nombre ?? "Cliente", email: sesion?.email ?? "" };
+    const user = { initials: sesion?.iniciales ?? "U", name: sesion?.nombre ?? "Cliente", email: sesion?.email ?? "", fotoPerfilUrl: sesion?.fotoPerfilUrl };
     const onNavigate = (vista) => navigate(`/cliente/${vista}`);
     async function onLogout() {
         try {
@@ -112,14 +118,18 @@ export default function ClientLayout() {
               <Bell size={18}/>
               {unread > 0 && <span className="absolute top-2 right-2 w-2 h-2 rounded-full" style={{ background: "#C62828" }}/>}
             </button>
-            {showBell && <BellPopover notificaciones={notificaciones}/>}
+            {showBell && <BellPopover notificaciones={notificaciones} error={errorNotificaciones} onMarkRead={marcarLeida} onMarkAllRead={marcarTodasLeidas} onDelete={eliminar}/>}
           </div>
 
           {/* Avatar */}
           <div ref={avatarRef} className="relative">
             <button onClick={() => { setShowAvatar(p => !p); setShowBell(false); }} className="flex items-center gap-2 rounded-xl px-2 py-1.5 transition-colors" onMouseEnter={e => { e.currentTarget.style.background = "var(--pan-surface-2)"; }} onMouseLeave={e => { e.currentTarget.style.background = "transparent"; }}>
-              <div className="w-8 h-8 rounded-full font-bold text-xs flex items-center justify-center" style={{ background: "var(--pan-accent)", color: "#fff" }}>
-                {user.initials}
+              <div className="w-8 h-8 rounded-full font-bold text-xs flex items-center justify-center overflow-hidden" style={{ background: "var(--pan-accent)", color: "#fff" }}>
+                {user.fotoPerfilUrl ? (
+                  <img src={user.fotoPerfilUrl} alt="" className="h-full w-full object-cover"/>
+                ) : (
+                  user.initials
+                )}
               </div>
               <span className="hidden sm:block text-[13px] font-semibold" style={{ color: "var(--pan-text)" }}>{sesion?.nombreCorto ?? user.name}</span>
               <ChevronDown size={13} style={{ color: "var(--pan-text-faint)" }}/>

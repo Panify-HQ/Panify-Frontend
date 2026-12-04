@@ -30,6 +30,8 @@ function construir() {
     nombreCorto: usuario.nombre || nombre,
     email: usuario.correo || usuario.email || "",
     iniciales: iniciales(nombre),
+    fotoPerfilUrl:
+      usuario.fotoPerfilUrl ?? usuario.avatarUrl ?? usuario.fotoPerfil ?? null,
   };
 }
 

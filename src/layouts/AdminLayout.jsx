@@ -23,7 +23,7 @@ const TITULOS = {
     usuarios: "Usuarios",
     configuracion: "Configuración",
 };
-function Sidebar({ role, user, badges, currentView, onNavigate, onClose, onLogout }) {
+function Sidebar({ role, badges, currentView, onNavigate, onClose, onLogout }) {
     const navItems = NAV_ITEMS.filter(n => n.roles.includes(role));
     function nav(id) {
         onNavigate(id);
@@ -48,19 +48,6 @@ function Sidebar({ role, user, badges, currentView, onNavigate, onClose, onLogou
         {onClose && (<button onClick={onClose} className="md:hidden transition-colors" style={{ color: "var(--pan-sidebar-muted)" }}>
             <X size={18}/>
           </button>)}
-      </div>
-
-      {/* Signed-in user */}
-      <div className="px-3 py-3" style={{ borderBottom: "1px solid var(--pan-sidebar-border)" }}>
-        <div className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5" style={{ background: "var(--pan-sidebar-hover)" }}>
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 font-bold text-xs" style={{ background: "rgba(217,144,61,0.25)", color: "var(--pan-accent)" }}>
-            {user.initials}
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-semibold truncate" style={{ color: "var(--pan-sidebar-text)" }}>{user.name}</p>
-            <p className="text-[10px]" style={{ color: "var(--pan-sidebar-muted)" }}>{ROLE_LABELS[role]}</p>
-          </div>
-        </div>
       </div>
 
       {/* Nav */}
@@ -140,9 +127,17 @@ export default function AdminLayout() {
     const role = sesion?.rol ?? "admin";
     const currentView = location.pathname.split("/")[2] ?? "dashboard";
     const pageTitle = TITULOS[currentView] ?? "Panify";
-    const { notificaciones, pedidosPendientes, entregasActivas } = useNotificaciones(role);
+    const {
+        notificaciones,
+        pedidosPendientes,
+        entregasActivas,
+        error: errorNotificaciones,
+        marcarLeida,
+        marcarTodasLeidas,
+        eliminar,
+    } = useNotificaciones(role);
     const badges = { pedidos: pedidosPendientes, entregas: entregasActivas };
-    const user = { initials: sesion?.iniciales ?? "U", name: sesion?.nombre ?? "Usuario", email: sesion?.email ?? "" };
+    const user = { initials: sesion?.iniciales ?? "U", name: sesion?.nombre ?? "Usuario", email: sesion?.email ?? "", fotoPerfilUrl: sesion?.fotoPerfilUrl };
     const onNavigate = (vista) => navigate(`/admin/${vista}`);
     async function onLogout() {
         try {
@@ -174,14 +169,14 @@ export default function AdminLayout() {
     return (<div className="flex h-screen overflow-hidden" style={{ background: "var(--pan-bg)" }}>
       {/* Desktop sidebar */}
       <div className="hidden md:flex h-full">
-        <Sidebar role={role} user={user} badges={badges} currentView={currentView} onNavigate={onNavigate} onLogout={onLogout}/>
+        <Sidebar role={role} badges={badges} currentView={currentView} onNavigate={onNavigate} onLogout={onLogout}/>
       </div>
 
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (<div className="fixed inset-0 z-50 flex md:hidden">
           <div className="absolute inset-0 backdrop-blur-sm" style={{ background: "rgba(62,39,35,0.55)" }} onClick={() => setSidebarOpen(false)}/>
           <div className="relative flex h-full">
-            <Sidebar role={role} user={user} badges={badges} currentView={currentView} onNavigate={v => { onNavigate(v); setSidebarOpen(false); }} onClose={() => setSidebarOpen(false)} onLogout={onLogout}/>
+            <Sidebar role={role} badges={badges} currentView={currentView} onNavigate={v => { onNavigate(v); setSidebarOpen(false); }} onClose={() => setSidebarOpen(false)} onLogout={onLogout}/>
           </div>
         </div>)}
 
@@ -206,14 +201,18 @@ export default function AdminLayout() {
                 <Bell size={18}/>
                 {unreadCount > 0 && (<span className="absolute top-2 right-2 w-2 h-2 rounded-full" style={{ background: "#C62828" }}/>)}
               </button>
-              {showBell && <BellPopover notificaciones={notificaciones}/>}
+              {showBell && <BellPopover notificaciones={notificaciones} error={errorNotificaciones} onMarkRead={marcarLeida} onMarkAllRead={marcarTodasLeidas} onDelete={eliminar}/>}
             </div>
 
             {/* Avatar */}
             <div ref={avatarRef} className="relative">
               <button onClick={() => { setShowAvatar(p => !p); setShowBell(false); }} className="flex items-center gap-2 rounded-xl px-2 py-1.5 transition-colors" onMouseEnter={e => { e.currentTarget.style.background = "var(--pan-surface-2)"; }} onMouseLeave={e => { e.currentTarget.style.background = "transparent"; }}>
-                <div className="w-8 h-8 rounded-lg font-bold text-xs flex items-center justify-center flex-shrink-0" style={{ background: "var(--pan-accent)", color: "#fff" }}>
-                  {user.initials}
+                <div className="w-8 h-8 rounded-lg font-bold text-xs flex items-center justify-center flex-shrink-0 overflow-hidden" style={{ background: "var(--pan-accent)", color: "#fff" }}>
+                  {user.fotoPerfilUrl ? (
+                    <img src={user.fotoPerfilUrl} alt="" className="h-full w-full object-cover"/>
+                  ) : (
+                    user.initials
+                  )}
                 </div>
                 <div className="hidden sm:block text-left">
                   <p className="text-xs font-semibold leading-tight" style={{ color: "var(--pan-text)" }}>{user.name}</p>

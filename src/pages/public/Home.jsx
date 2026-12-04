@@ -60,15 +60,16 @@ function Navbar({ active, onScroll, onLogin }) {
               <path d="M12.67 12.5A5 5 0 0 1 8 10"/>
             </svg>
           </div>
-          <span className="font-display italic text-xl font-bold" style={{ color: "#3E2723" }}>Panify</span>
+          <span className="font-display italic text-xl font-bold transition-colors" style={{ color: scrolled ? "#3E2723" : "#FFF8EE" }}>Panify</span>
         </button>
 
         {/* Desktop links */}
         <nav className="hidden md:flex items-center gap-1">
           {links.map(l => (<button key={l.id} onClick={() => onScroll(l.id)} className="px-4 py-2 rounded-lg text-sm font-medium transition-all" style={{
-                color: active === l.id ? "#D9903D" : "#8D6E63",
+                color: scrolled ? "#3E2723" : "#FFF8EE",
                 background: active === l.id ? "rgba(217,144,61,0.1)" : "transparent",
                 fontWeight: active === l.id ? "600" : "500",
+                transition: "color 300ms, background-color 300ms",
             }}>
               {l.label}
             </button>))}
@@ -79,7 +80,7 @@ function Navbar({ active, onScroll, onLogin }) {
           <button onClick={onLogin} className="hidden md:flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition-all" style={{ background: "#3E2723", color: "#FFF8EE" }} onMouseEnter={e => { e.currentTarget.style.background = "#D9903D"; }} onMouseLeave={e => { e.currentTarget.style.background = "#3E2723"; }}>
             Ingresar <ArrowRight size={14}/>
           </button>
-          <button onClick={() => setMobileOpen(p => !p)} className="md:hidden p-2 rounded-xl transition-colors" style={{ color: "#3E2723" }}>
+          <button onClick={() => setMobileOpen(p => !p)} className="md:hidden p-2 rounded-xl transition-colors" style={{ color: scrolled ? "#3E2723" : "#FFF8EE" }}>
             {mobileOpen ? <X size={22}/> : <Menu size={22}/>}
           </button>
         </div>

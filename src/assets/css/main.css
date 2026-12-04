@@ -157,7 +157,11 @@ body {
 
 /* ─── Popover animation ──────────────────────────────────────────────────────── */
 @keyframes popIn {
-  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  from { opacity: 0; transform: translateY(-4px) scale(0.985); }
   to   { opacity: 1; transform: translateY(0) scale(1); }
 }
-.pop-in { animation: popIn 0.15s ease; }
+.pop-in { animation: popIn 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pop-in { animation: none; }
+}

@@ -4,6 +4,7 @@ import useSesion from "../hooks/useSesion.js";
 import useCarrito from "../hooks/useCarrito.js";
 import useNotificaciones from "../hooks/useNotificaciones.js";
 import BellPopover from "../components/common/BellPopover.jsx";
+import { rutaNotificacion } from "../utils/rutaNotificacion.js";
 import { cerrarSesion } from "../services/auth.js";
 import { ShoppingCart, Bell, ChevronDown, Settings, LogOut, Menu, X, Home, BookOpen, Package, FileText, } from "lucide-react";
 const NAV_LINKS = [
@@ -49,6 +50,12 @@ export default function ClientLayout() {
     const currentView = location.pathname.split("/")[2] ?? "inicio";
     const user = { initials: sesion?.iniciales ?? "U", name: sesion?.nombre ?? "Cliente", email: sesion?.email ?? "", fotoPerfilUrl: sesion?.fotoPerfilUrl };
     const onNavigate = (vista) => navigate(`/cliente/${vista}`);
+    function seleccionarNotificacion(notificacion) {
+        const destino = rutaNotificacion(notificacion.id, "cliente");
+        if (!destino) return;
+        setShowBell(false);
+        navigate(destino);
+    }
     async function onLogout() {
         try {
             await cerrarSesion();
@@ -112,7 +119,7 @@ export default function ClientLayout() {
               <Bell size={18}/>
               {unread > 0 && <span className="absolute top-2 right-2 w-2 h-2 rounded-full" style={{ background: "#C62828" }}/>}
             </button>
-            {showBell && <BellPopover notificaciones={notificaciones} error={errorNotificaciones} onMarkRead={marcarLeida} onMarkAllRead={marcarTodasLeidas} onDelete={eliminar}/>}
+            {showBell && <BellPopover notificaciones={notificaciones} error={errorNotificaciones} canSelect={n => Boolean(rutaNotificacion(n.id, "cliente"))} onSelect={seleccionarNotificacion} onMarkRead={marcarLeida} onMarkAllRead={marcarTodasLeidas} onDelete={eliminar}/>}
           </div>
 
           {/* Avatar */}

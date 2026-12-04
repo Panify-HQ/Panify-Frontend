@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import useSesion, { ETIQUETA_ROL } from "../hooks/useSesion.js";
 import useNotificaciones from "../hooks/useNotificaciones.js";
 import BellPopover from "../components/common/BellPopover.jsx";
+import { rutaNotificacion } from "../utils/rutaNotificacion.js";
 import { cerrarSesion } from "../services/auth.js";
 import { LayoutDashboard, Package, ShoppingBag, FileText, Truck, Users, Menu, X, Bell, ChevronDown, Settings, LogOut, Search, CheckCircle, AlertCircle, Info, } from "lucide-react";
 const NAV_ITEMS = [
@@ -133,6 +134,12 @@ export default function AdminLayout() {
     const badges = { pedidos: pedidosPendientes, entregas: entregasActivas };
     const user = { initials: sesion?.iniciales ?? "U", name: sesion?.nombre ?? "Usuario", email: sesion?.email ?? "", fotoPerfilUrl: sesion?.fotoPerfilUrl };
     const onNavigate = (vista) => navigate(`/admin/${vista}`);
+    function seleccionarNotificacion(notificacion) {
+        const destino = rutaNotificacion(notificacion.id, role);
+        if (!destino) return;
+        setShowBell(false);
+        navigate(destino);
+    }
     async function onLogout() {
         try {
             await cerrarSesion();
@@ -195,7 +202,7 @@ export default function AdminLayout() {
                 <Bell size={18}/>
                 {unreadCount > 0 && (<span className="absolute top-2 right-2 w-2 h-2 rounded-full" style={{ background: "#C62828" }}/>)}
               </button>
-              {showBell && <BellPopover notificaciones={notificaciones} error={errorNotificaciones} onMarkRead={marcarLeida} onMarkAllRead={marcarTodasLeidas} onDelete={eliminar}/>}
+              {showBell && <BellPopover notificaciones={notificaciones} error={errorNotificaciones} canSelect={n => Boolean(rutaNotificacion(n.id, role))} onSelect={seleccionarNotificacion} onMarkRead={marcarLeida} onMarkAllRead={marcarTodasLeidas} onDelete={eliminar}/>}
             </div>
 
             {/* Avatar */}

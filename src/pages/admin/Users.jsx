@@ -19,6 +19,32 @@ const normalizarBusqueda = (valor) =>
         .replace(/[\u0300-\u036f]/g, "")
         .toLowerCase()
         .trim();
+function AvatarUsuario({ usuario }) {
+    const [imagenFallida, setImagenFallida] = useState(false);
+    const iniciales = usuario.nombre
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((parte) => parte[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase() || "U";
+
+    return (
+        <div className="w-11 h-11 rounded-xl bg-oro-cream flex items-center justify-center flex-shrink-0 overflow-hidden text-sm font-semibold text-oro-brown">
+            {usuario.fotoPerfilUrl && !imagenFallida ? (
+                <img
+                    src={usuario.fotoPerfilUrl}
+                    alt={`Foto de ${usuario.nombre}`}
+                    loading="lazy"
+                    className="w-full h-full object-cover"
+                    onError={() => setImagenFallida(true)}
+                />
+            ) : (
+                iniciales
+            )}
+        </div>
+    );
+}
 export default function Usuarios() {
     const sesion = useSesion();
     const currentRole = sesion?.rol ?? "admin";
@@ -200,9 +226,7 @@ export default function Usuarios() {
             const puedeCambiarEstadoUsuario = puedeCambiarEstado(usuario);
             return (<div key={usuario.id} className={`bg-white rounded-2xl border shadow-sm p-5 transition-all ${usuario.activo ? "border-oro-light/50 hover:shadow-md" : "border-oro-red/20 opacity-70"}`}>
               <div className="flex items-start gap-3 mb-4">
-                <div className="w-11 h-11 rounded-xl bg-oro-cream flex items-center justify-center flex-shrink-0 text-xl">
-                  👤
-                </div>
+                <AvatarUsuario key={`${usuario.id}-${usuario.fotoPerfilUrl ?? ""}`} usuario={usuario}/>
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold text-oro-dark truncate">{usuario.nombre}</p>
                   <p className="text-xs text-oro-brown flex items-center gap-1 mt-0.5">

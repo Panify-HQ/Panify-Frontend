@@ -9,12 +9,27 @@ export default function MisPedidos() {
     const pedidoObjetivo = searchParams.get("pedido");
     const [pedidos, setPedidos] = useState([]);
     const [cargando, setCargando] = useState(true);
+    const [errorCarga, setErrorCarga] = useState("");
+    const [recarga, setRecarga] = useState(0);
     useEffect(() => {
+        let cancelado = false;
+        setCargando(true);
+        setErrorCarga("");
         obtenerMisPedidosPanel()
-            .then(setPedidos)
-            .catch(e => console.error("Error al cargar los pedidos:", e))
-            .finally(() => setCargando(false));
-    }, []);
+            .then((resultado) => {
+                if (!cancelado) setPedidos(resultado);
+            })
+            .catch((error) => {
+                console.error("Error al cargar los pedidos:", error);
+                if (!cancelado) setErrorCarga("No fue posible cargar tus pedidos. Inténtalo nuevamente.");
+            })
+            .finally(() => {
+                if (!cancelado) setCargando(false);
+            });
+        return () => {
+            cancelado = true;
+        };
+    }, [recarga]);
     const [expanded, setExpanded] = useState(null);
     useEffect(() => {
         if (cargando || !pedidoObjetivo) return;
@@ -39,6 +54,13 @@ export default function MisPedidos() {
     };
     return (<div className="max-w-3xl mx-auto px-4 py-8">
       <h1 className="font-display text-2xl font-bold mb-6" style={{ color: "var(--pan-text)" }}>Mis pedidos</h1>
+
+      {cargando && <p role="status" className="py-8 text-center text-sm" style={{ color: "var(--pan-text-muted)" }}>Cargando tus pedidos…</p>}
+
+      {errorCarga && (<div role="alert" className="pan-card p-6 text-center">
+          <p className="text-sm mb-3" style={{ color: "#C62828" }}>{errorCarga}</p>
+          <button onClick={() => setRecarga((valor) => valor + 1)} className="px-4 py-2 rounded-xl text-sm font-semibold text-white" style={{ background: "var(--pan-accent)" }}>Reintentar</button>
+        </div>)}
 
       <div className="space-y-3">
         {pedidos.map(p => {
@@ -101,7 +123,7 @@ export default function MisPedidos() {
         })}
       </div>
 
-      {!cargando && pedidos.length === 0 && (<div className="pan-card p-12 text-center">
+      {!cargando && !errorCarga && pedidos.length === 0 && (<div className="pan-card p-12 text-center">
           <Package size={40} className="mx-auto mb-3 opacity-20" style={{ color: "var(--pan-text)" }}/>
           <p style={{ color: "var(--pan-text-muted)" }}>Aún no tienes pedidos</p>
         </div>)}

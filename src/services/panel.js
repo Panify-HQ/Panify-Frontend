@@ -1,7 +1,6 @@
 // Solicitudes usadas por las vistas del panel y adaptación de sus respuestas.
 
 import API from "./api.js";
-import { obtenerSesionActual } from "./auth.js";
 import { obtenerUsuarios } from "./users.js";
 import {
   listarProductos,
@@ -182,18 +181,10 @@ export async function obtenerPrioridadesPedidos({ limite = 6 } = {}) {
     }));
 }
 
-function clienteIdSesion() {
-  const usuario = obtenerSesionActual();
-  const id = usuario?.cliente_idCliente ?? usuario?.idCliente ?? usuario?.clienteId;
-  return id === null || id === undefined ? null : String(id);
-}
-
 export async function obtenerMisPedidosPanel() {
-  const clienteId = clienteIdSesion();
-  const pedidos = await obtenerPedidosPanel();
-  return pedidos
-    .filter((p) => clienteId === null || String(p.clienteId) === clienteId)
-    .sort((a, b) => b.fechaCreacion - a.fechaCreacion);
+  // El endpoint aplica el alcance del usuario autenticado y evita filtrar con
+  // un identificador de cliente potencialmente desactualizado en localStorage.
+  return obtenerPedidosPanel();
 }
 
 export async function cambiarEstadoPedidoPanel(idApi, estadoClave, extra = {}) {

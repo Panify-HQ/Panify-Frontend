@@ -1,27 +1,90 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ShoppingCart, Plus, Minus, Trash2, Truck, CheckCircle, AlertTriangle } from "lucide-react";
 import useCarrito from "../../hooks/useCarrito.js";
-import { formatCOP, formatFecha } from "../../utils/formatos.js";
+import { codigoPedido, formatCOP, formatFecha } from "../../utils/formatos.js";
 import { imagenDeProducto } from "../../utils/adaptadores.js";
+import { crearPedido } from "../../services/pedidos.js";
+
+function obtenerFechaEntrega() {
+    const ahora = new Date();
+    const fechaEntrega = new Date(ahora);
+    fechaEntrega.setHours(7, 0, 0, 0);
+    if (fechaEntrega <= ahora) fechaEntrega.setDate(fechaEntrega.getDate() + 1);
+    return fechaEntrega;
+}
+
+function fechaHoraLocal(fecha) {
+    const dosDigitos = (valor) => String(valor).padStart(2, "0");
+    return `${fecha.getFullYear()}-${dosDigitos(fecha.getMonth() + 1)}-${dosDigitos(fecha.getDate())}T${dosDigitos(fecha.getHours())}:${dosDigitos(fecha.getMinutes())}:${dosDigitos(fecha.getSeconds())}`;
+}
+
+function mensajeErrorPedido(error) {
+    const detail = error.response?.data?.detail;
+    if (typeof detail === "string") return detail;
+    if (Array.isArray(detail)) {
+        return detail
+            .map((item) => item.msg ?? item.message ?? "Datos inválidos")
+            .join(". ");
+    }
+
+    switch (error.response?.status) {
+        case 401:
+            return "Tu sesión expiró. Inicia sesión nuevamente para confirmar el pedido.";
+        case 403:
+            return "Tu cuenta no tiene permiso para crear pedidos.";
+        case 409:
+            return "No fue posible reservar los productos solicitados. Verifica el inventario.";
+        case 422:
+            return "Revisa los productos y la fecha de entrega e inténtalo nuevamente.";
+        default:
+            return error.response
+                ? "No fue posible crear el pedido. Inténtalo nuevamente."
+                : "No se pudo conectar con el servidor. Revisa tu conexión e inténtalo nuevamente.";
+    }
+}
+
 export default function Carrito() {
     const navigate = useNavigate();
     const { carrito, actualizar: onUpdate, quitar: onRemove, vaciar } = useCarrito();
     const [confirmado, setConfirmado] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [errorPedido, setErrorPedido] = useState("");
+    const [pedidoCreado, setPedidoCreado] = useState(null);
+    const envioEnCurso = useRef(false);
     const cart = carrito.map(item => ({ producto: item, cantidad: item.cantidad }));
-    // Confirmación local: aún no existe un endpoint para registrar pedidos.
-    function onCheckout() {
-        vaciar();
-        setConfirmado(true);
+    async function onCheckout() {
+        if (envioEnCurso.current || cart.length === 0) return;
+        envioEnCurso.current = true;
+        setIsSubmitting(true);
+        setErrorPedido("");
+        try {
+            const fechaEntrega = obtenerFechaEntrega();
+            const pedido = await crearPedido({
+                listaProductos: cart.map(({ producto, cantidad }) => ({
+                    idProducto: Number(producto.id),
+                    cantidad: Number(cantidad),
+                })),
+                fechaHoraEntregaEstimada: fechaHoraLocal(fechaEntrega),
+            });
+            vaciar();
+            setPedidoCreado(pedido.idPedido);
+            setConfirmado(true);
+        } catch (error) {
+            console.error("Error al crear el pedido:", error);
+            setErrorPedido(mensajeErrorPedido(error));
+        } finally {
+            envioEnCurso.current = false;
+            setIsSubmitting(false);
+        }
     }
     const total = cart.reduce((s, c) => s + c.producto.precio * c.cantidad, 0);
     const ahora = new Date();
     const horaLimite = 18;
     const horaActual = ahora.getHours();
     const pasaronHora = horaActual >= horaLimite;
-    const manana = new Date(ahora);
-    manana.setDate(manana.getDate() + 1);
-    const fechaEntrega = pasaronHora ? manana : ahora;
+    const fechaEntrega = obtenerFechaEntrega();
+    const entregaHoy = fechaEntrega.toDateString() === ahora.toDateString();
     return (<div className="max-w-3xl mx-auto px-4 py-8">
       <h1 className="font-display text-2xl font-bold mb-6" style={{ color: "var(--pan-text)" }}>Mi carrito</h1>
 
@@ -29,7 +92,7 @@ export default function Carrito() {
           <CheckCircle size={48} className="mx-auto mb-4" style={{ color: "#2E7D32" }}/>
           <p className="font-semibold" style={{ color: "var(--pan-text)" }}>¡Pedido confirmado!</p>
           <p className="text-sm mt-1 mb-5" style={{ color: "var(--pan-text-muted)" }}>Puedes seguir su estado en Mis pedidos.</p>
-          <button onClick={() => navigate("/cliente/pedidos")} className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white" style={{ background: "var(--pan-accent)" }}>Ver mis pedidos</button>
+          <button onClick={() => navigate(`/cliente/pedidos${pedidoCreado ? `?pedido=${encodeURIComponent(codigoPedido(pedidoCreado))}` : ""}`)} className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white" style={{ background: "var(--pan-accent)" }}>Ver mis pedidos</button>
         </div>) : cart.length === 0 ? (<div className="pan-card p-12 text-center">
           <ShoppingCart size={48} className="mx-auto mb-4 opacity-20" style={{ color: "var(--pan-text)" }}/>
           <p className="font-semibold" style={{ color: "var(--pan-text)" }}>Tu carrito está vacío</p>
@@ -74,7 +137,7 @@ export default function Carrito() {
                 <div>
                   <p className="text-xs font-medium" style={{ color: "var(--pan-text-muted)" }}>Entrega estimada</p>
                   <p className="text-sm font-semibold" style={{ color: "var(--pan-text)" }}>
-                    {pasaronHora ? `Mañana, ${formatFecha(manana)}` : `Hoy, ${formatFecha(ahora)}`} · 7–9 AM
+                    {entregaHoy ? `Hoy, ${formatFecha(fechaEntrega)}` : `Mañana, ${formatFecha(fechaEntrega)}`} · 7–9 AM
                   </p>
                 </div>
               </div>
@@ -99,8 +162,10 @@ export default function Carrito() {
                 <span style={{ color: "var(--pan-accent)" }}>{formatCOP(total)}</span>
               </div>
 
-              <button onClick={onCheckout} className="w-full py-3 rounded-xl font-semibold text-sm text-white transition-colors" style={{ background: "var(--pan-accent)" }}>
-                Confirmar pedido
+              {errorPedido && (<p role="alert" className="mb-3 rounded-lg px-3 py-2 text-sm" style={{ color: "#C62828", background: "rgba(198,40,40,0.08)" }}>{errorPedido}</p>)}
+
+              <button onClick={onCheckout} disabled={isSubmitting} className="w-full py-3 rounded-xl font-semibold text-sm text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed" style={{ background: "var(--pan-accent)" }}>
+                {isSubmitting ? "Creando pedido…" : "Confirmar pedido"}
               </button>
             </div>
           </div>

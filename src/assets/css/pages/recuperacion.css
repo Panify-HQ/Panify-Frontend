@@ -1,0 +1,27 @@
+.mt-8{margin-top:calc(var(--spacing) * 8)}
+
+.h-2\.5{height:calc(var(--spacing) * 2.5)}
+
+.h-3\.5{height:calc(var(--spacing) * 3.5)}
+
+.w-2\.5{width:calc(var(--spacing) * 2.5)}
+
+.w-3\.5{width:calc(var(--spacing) * 3.5)}
+
+.animate-ping{animation:var(--animate-ping)}
+
+.gap-x-3{column-gap:calc(var(--spacing) * 3)}
+
+.gap-y-1{row-gap:var(--spacing)}
+
+.border-oro-amber\/20{border-color:#f9a82533}
+
+.border-oro-green\/20{border-color:#2e7d3233}
+
+.fill-oro-gold{fill:var(--color-oro-gold)}
+
+.text-amber-600{color:var(--color-amber-600)}
+
+.text-orange-500{color:var(--color-orange-500)}
+
+.shadow-oro-gold\/30{--tw-shadow-color:#d9903d4d}

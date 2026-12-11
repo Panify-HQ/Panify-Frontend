@@ -213,3 +213,7 @@
   background-color: #8b5a2b !important;
   color: #ffffff !important;
 }
+
+.mx-0\.5{margin-inline:calc(var(--spacing) * .5)}
+
+.pb-5{padding-bottom:calc(var(--spacing) * 5)}

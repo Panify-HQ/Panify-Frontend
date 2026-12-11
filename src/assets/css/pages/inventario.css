@@ -1,0 +1,23 @@
+.line-clamp-2{-webkit-line-clamp:2;-webkit-box-orient:vertical;display:-webkit-box;overflow:hidden}
+
+.min-h-\[36px\]{min-height:36px}
+
+.border-oro-amber\/40{border-color:#f9a82566}
+
+.border-oro-red\/30{border-color:#c628284d}
+
+.bg-oro-amber-bg\/30{background-color:#fff8e14d}
+
+.bg-oro-cream\/30{background-color:#fff8ee4d}
+
+.bg-transparent{background-color:#0000}
+
+.pt-5{padding-top:calc(var(--spacing) * 5)}
+
+.pb-3{padding-bottom:calc(var(--spacing) * 3)}
+
+@media (hover:hover) {.hover\:bg-oro-light:hover{background-color:var(--color-oro-light)}.hover\:bg-oro-red-bg:hover{background-color:var(--color-oro-red-bg)}
+}
+
+@media (min-width:80rem) {.xl\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+}

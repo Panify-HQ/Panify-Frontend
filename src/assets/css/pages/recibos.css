@@ -83,3 +83,10 @@
   border: none;
   border: 1px solid #ee8f22 !important;
 }
+
+.text-oro-cream\/50{color:#fff8ee80}
+
+.text-oro-cream\/70{color:#fff8eeb3}
+
+@media (min-width:80rem) {.xl\:col-span-1{grid-column:span 1/span 1}
+}

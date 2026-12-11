@@ -1,0 +1,13 @@
+.mt-auto{margin-top:auto}
+
+.h-100{height:calc(var(--spacing) * 100)}
+
+.px-0{padding-inline:0}
+
+.py-16{padding-block:calc(var(--spacing) * 16)}
+
+.pt-3{padding-top:calc(var(--spacing) * 3)}
+
+.pl-9{padding-left:calc(var(--spacing) * 9)}
+
+.opacity-75{opacity:.75}

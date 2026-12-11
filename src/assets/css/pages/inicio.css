@@ -143,3 +143,14 @@
 .pagar-inicio {
   color: white;
 }
+
+.mx-1{margin-inline:var(--spacing)}
+
+.h-32{height:calc(var(--spacing) * 32)}
+
+.min-h-\[240px\]{min-height:240px}
+
+:where(.space-y-10>:not(:last-child)){--tw-space-y-reverse:0;margin-block-start:calc(calc(var(--spacing) * 10) * var(--tw-space-y-reverse));margin-block-end:calc(calc(var(--spacing) * 10) * calc(1 - var(--tw-space-y-reverse)))}
+
+@media (min-width:40rem) {.sm\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+}

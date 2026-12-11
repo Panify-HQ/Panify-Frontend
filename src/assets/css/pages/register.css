@@ -38,3 +38,54 @@
   color: #ffffff;
   font-weight: 500;
 }
+
+.cursor-pointer{cursor:pointer}
+
+.justify-start{justify-content:flex-start}
+
+.bg-white\/15{background-color:#ffffff26}
+
+.from-oro-dark\/75{--tw-gradient-from:#3e2723bf}
+
+.from-oro-dark\/75{--tw-gradient-stops:var(--tw-gradient-via-stops,var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position))}
+
+.via-oro-dark\/45{--tw-gradient-via:#3e272373}
+
+.via-oro-dark\/45{--tw-gradient-via-stops:var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-via) var(--tw-gradient-via-position), var(--tw-gradient-to) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-via-stops)}
+
+.to-oro-gold\/50{--tw-gradient-to:#d9903d80}
+
+.to-oro-gold\/50{--tw-gradient-stops:var(--tw-gradient-via-stops,var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position))}
+
+.fill-none{fill:none}
+
+.stroke-white{stroke:var(--color-white)}
+
+.object-center{object-position:center}
+
+.py-9{padding-block:calc(var(--spacing) * 9)}
+
+.pr-4{padding-right:calc(var(--spacing) * 4)}
+
+.pl-8{padding-left:calc(var(--spacing) * 8)}
+
+.text-white\/40{color:#fff6}
+
+.text-white\/85{color:#ffffffd9}
+
+:is(:where(.peer):focus-visible~.peer-focus-visible\:ring-2){--tw-ring-shadow:var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color,currentcolor);box-shadow:var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow)}
+
+:is(:where(.peer):focus-visible~.peer-focus-visible\:ring-oro-gold){--tw-ring-color:var(--color-oro-gold)}
+
+:is(:where(.peer):focus-visible~.peer-focus-visible\:ring-offset-1){--tw-ring-offset-width:1px;--tw-ring-offset-shadow:var(--tw-ring-inset, ) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color)}
+
+.focus\:border-oro-red\/60:focus{border-color:#c6282899}
+
+@media (min-width:40rem) {.sm\:text-3xl{font-size:var(--text-3xl);line-height:var(--tw-leading,var(--text-3xl--line-height))}
+}
+
+@media (min-width:64rem) {.lg\:px-10{padding-inline:calc(var(--spacing) * 10)}
+}
+
+@media (min-width:80rem) {.xl\:px-14{padding-inline:calc(var(--spacing) * 14)}.xl\:text-4xl{font-size:var(--text-4xl);line-height:var(--tw-leading,var(--text-4xl--line-height))}
+}

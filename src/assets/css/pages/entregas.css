@@ -1,0 +1,17 @@
+.border-oro-amber\/30{border-color:#f9a8254d}
+
+.border-oro-blue{border-color:var(--color-oro-blue)}
+
+.border-oro-blue\/30{border-color:#1565c04d}
+
+.border-oro-light\/30{border-color:#f0dfc84d}
+
+.bg-oro-amber-bg\/50{background-color:#fff8e180}
+
+.bg-oro-blue-bg\/50{background-color:#e3f2fd80}
+
+@media (min-width:48rem) {.md\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+@media (min-width:64rem) {.lg\:col-span-1{grid-column:span 1/span 1}
+}

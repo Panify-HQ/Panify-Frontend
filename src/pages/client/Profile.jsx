@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { obtenerPerfilUsuario, actualizarPerfilUsuario } from "../../services/users";
+import { obtenerPerfilUsuario, actualizarPerfilUsuario } from "../../services/users.js";
 
 export default function Profile() {
   const [perfil, setPerfil] = useState(null);
@@ -55,10 +55,8 @@ export default function Profile() {
 
     try {
       const usuarioGuardado = JSON.parse(localStorage.getItem("usuario") || "null");
-      const usuarioId = perfil?.usuarioId ?? usuarioGuardado?.idUsuario ?? usuarioGuardado?.id;
-      const clienteId = perfil?.clienteId ?? usuarioGuardado?.cliente_idCliente;
 
-      await actualizarPerfilUsuario(usuarioId, clienteId, formData);
+      await actualizarPerfilUsuario(formData);
 
       const perfilActualizado = {
         ...perfil,

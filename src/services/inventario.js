@@ -1,38 +1,40 @@
 import API from "./api";
 
-function calcularEstado(stock, stockMinimo) {
-  if (stock === 0) return "Agotado";
-  if (stock <= stockMinimo) return "Poco Stock";
-  return "Disponible";
-}
+const BASE = "/api/v1/inventory";
 
-export async function obtenerProductos() {
-  const [productos, inventarios] = await Promise.all([
-    API.get("/productos"),
-    API.get("/inventarios"),
-  ]);
-
-  return productos.data.map((producto) => {
-    const inventario = inventarios.data.find(
-      (i) => i.producto_idProducto === producto.id,
-    );
-    const stock = inventario?.stockActual ?? 0;
-    const stockMinimo = inventario?.stockMinimo ?? 0;
-
-    return {
-      id: producto.id,
-      nombre: producto.nombre,
-      categoria: producto.descripcion || "General",
-      precio: producto.precio,
-      stock,
-      stockMinimo,
-      stock: stock,
-      estado: calcularEstado(stock, stockMinimo),
-      imagen: "🍞",
-    };
+export async function listarProductos({ categoria, buscar } = {}) {
+  const { data } = await API.get(`${BASE}/products`, {
+    params: { categoria, buscar },
   });
+  return data;
 }
 
-export async function eliminarProducto(id) {
-  await API.delete(`/productos/${id}`);
+export async function crearProducto(datos) {
+  const { data } = await API.post(`${BASE}/products`, datos);
+  return data;
 }
+
+export async function actualizarProducto(id, datos) {
+  const { data } = await API.patch(`${BASE}/products/${id}`, datos);
+  return data;
+}
+
+export async function inactivarProducto(id) {
+  await API.patch(`${BASE}/products/${id}/deactivate`);
+}
+
+export async function validarDisponibilidad(id, cantidad) {
+  const { data } = await API.get(`${BASE}/products/${id}/availability`, {
+    params: { cantidad },
+  });
+  return data;
+}
+
+export async function listarAlertas(umbral) {
+  const { data } = await API.get(`${BASE}/alerts`, { params: { umbral } });
+  return data;
+}
+
+// Alias para que las vistas que usan los nombres anteriores sigan funcionando
+export const obtenerProductos = listarProductos;
+export const eliminarProducto = inactivarProducto;

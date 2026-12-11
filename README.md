@@ -38,8 +38,9 @@ Aplicación cliente de **Panify**, el sistema de gestión de pedidos, inventario
 | Librería de UI | React |
 | Herramienta de desarrollo y build | Vite |
 | Maquetación | HTML5 semántico |
-| Framework de UI / Estilos | Bootstrap 5 / React-Bootstrap |
-| Estilos personalizados | CSS3 (Diseño responsivo) |
+| Estilos | Tailwind CSS 4 (diseño de `Mockup_Panify`) + CSS global en `src/assets/css/main.css` |
+| Iconos | lucide-react |
+| Enrutamiento | React Router |
 | Comunicación con el backend | Capa de servicios (`src/services/`) |
 | Control de versiones | Git y GitHub |
 
@@ -48,65 +49,24 @@ Aplicación cliente de **Panify**, el sistema de gestión de pedidos, inventario
 ## 📁 Estructura del proyecto
 
 ```
-📁 frontend/
-├── 📁 public/                     # Archivos estáticos públicos
-│   └── 📁 img/                    # Logotipos, favicon y banners estáticos
-│
-├── 📁 src/                        # Código fuente de la aplicación
-│   ├── 📁 assets/                 # Recursos estáticos locales
-│   │   ├── 📁 css/                # Estilos organizados por capas
-│   │   │   ├── 📁 base/           # variables.css (colores, fuentes), reset.css
-│   │   │   ├── 📁 layout/         # navbar.css, sidebar.css, footer.css
-│   │   │   ├── 📁 pages/          # Estilos específicos por vista
-│   │   │   └── 📁 components/     # Estilos de modales, botones y tablas
-│   │   │
-│   │   └── 📁 img/                # Imágenes importadas desde componentes
-│   │
-│   ├── 📁 components/             # Piezas de interfaz reutilizables
-│   │   ├── 📁 common/             # Navbar, Footer, RutaProtegida, Boton, Modal
-│   │   ├── 📁 cliente/            # TarjetaProducto, CarritoCompras, ResumenPedido
-│   │   ├── 📁 panadero/           # TablaProduccion, FormularioInsumo
-│   │   ├── 📁 domiciliario/       # TarjetaEntrega, DetalleRuta
-│   │   └── 📁 admin/              # TablaUsuarios, TablaRecibos, TarjetaMetrica
-│   │
-│   ├── 📁 context/                # Estado global de la interfaz
-│   │   ├── 📄 AuthContext.jsx     # Estado de sesión (token JWT, rol de usuario, logout)
-│   │   └── 📄 CartContext.jsx     # Estado del carrito (agregar/eliminar productos, total)
-│   │
-│   ├── 📁 hooks/                  # Custom hooks para lógica de UI
-│   │   ├── 📄 useAuth.js
-│   │   ├── 📄 useCarrito.js
-│   │   └── 📄 useModal.js
-│   │
-│   ├── 📁 layouts/                # Plantillas de estructura
-│   │   ├── 📄 PublicLayout.jsx    # Cabecera y pie para visitantes
-│   │   ├── 📄 ClienteLayout.jsx   # Barra superior con carrito y perfil de cliente
-│   │   └── 📄 DashboardLayout.jsx # Panel con Sidebar adaptativo según el rol
-│   │
-│   ├── 📁 pages/                  # Vistas cargadas según la ruta
-│   │   ├── 📁 public/             # Home, Catalogo, Login, Registro, RecuperarPassword
-│   │   ├── 📁 cliente/            # MisPedidos, MiPerfil, Checkout
-│   │   ├── 📁 panadero/           # OrdenesProduccion, GestionProductos
-│   │   ├── 📁 domiciliario/       # MisEntregas, Rutas
-│   │   └── 📁 admin/              # Dashboard, GestionUsuarios, Recibos, Reportes
-│   │
-│   ├── 📁 routes/                 # Enrutador principal
-│   │   ├── 📄 AppRouter.jsx       # Definición de rutas públicas y privadas
-│   │   └── 📄 ProtectedRoute.jsx  # Control visual de acceso por roles
-│   │
-│   ├── 📁 services/               # Consumo de la API
-│   │   └── 📄 api.js              # Instancia Axios con interceptor de cabeceras
-│   │
-│   └── 📁 utils/                  # Formateadores de interfaz
-│       ├── 📄 formatearMoneda.js
-│       └── 📄 formatearFecha.js
-│
-├── 📄 index.html                  # Plantilla HTML principal
-├── 📄 vite.config.js              # Configuración de Vite
-└── 📄 package.json                # Dependencias del proyecto
+📁 Panify-Frontend/
+├── 📁 public/img/                 # Logotipo y favicon
+└── 📁 src/
+    ├── 📁 assets/                 # Imágenes locales y css/main.css (Tailwind + tema Panify)
+    ├── 📁 components/
+    │   ├── 📁 common/             # ui.jsx (botones, modales, badges…), BellPopover, ProtectedRoute
+    │   └── 📁 client/             # Timeline de estados del pedido
+    ├── 📁 hooks/                  # useSesion, useCarrito, useApariencia, useNotificaciones
+    ├── 📁 layouts/                # AdminLayout (sidebar) y ClientLayout (barra superior)
+    ├── 📁 pages/
+    │   ├── 📁 public/             # Home (landing), Login, Register, Recuperacion
+    │   ├── 📁 client/             # Inicio, Catalogo, Carrito, Pedidos, Recibos
+    │   ├── 📁 admin/              # Dashboard, Inventario, Pedidos, Recibos, Entregas, Domiciliario, Users
+    │   └── 📁 shared/             # Configuracion (apariencia y perfil)
+    ├── 📁 routes/                 # AppRouter con rutas protegidas por rol
+    ├── 📁 services/               # Axios compartido (api.js) y llamadas al backend
+    └── 📁 utils/                  # formatos.js y adaptadores.js (datos de la API → vistas)
 ```
-
----
 
 ## 🚀 Instalación y ejecución
 
@@ -131,9 +91,26 @@ npm run dev
 
 ### Conexión con el backend
 
-La URL base de la API se configura en `src/services/api.js`.
+El frontend se ejecuta en `http://localhost:5173` y Vite reenvía las solicitudes
+de la API al backend en `http://127.0.0.1:8000`. Esto evita errores de CORS
+durante el desarrollo. Los servicios solicitan rutas como `/health`,
+`/productos` y `/pedidos`; las rutas de autenticación usan `/api/v1/auth`.
 
-> 🚧 URL y variables de entorno: *por definir* según el backend.
+En producción, configura `VITE_API_URL` con la URL pública del backend y permite
+el origen del frontend en la configuración CORS del backend.
+
+### Imágenes de productos en Cloudinary
+
+Desde **Admin → Inventario**, el personal autorizado puede seleccionar una imagen
+JPG, PNG o WebP de hasta 5 MB al crear o editar un producto. El frontend solicita
+al backend una firma temporal, sube el archivo a la carpeta `panify/productos` de
+Cloudinary y guarda la URL segura en el producto. Las imágenes se reutilizan en
+el catálogo público, el catálogo del cliente y el carrito.
+
+La integración no requiere variables `VITE_CLOUDINARY_*`: el nombre de nube y la
+firma los entrega el backend, que conserva el API Secret. Consulta la sección
+“Imágenes de productos (Cloudinary)” del README del backend para configurar las
+credenciales privadas, el preset firmado y aplicar la migración de base de datos.
 
 ---
 

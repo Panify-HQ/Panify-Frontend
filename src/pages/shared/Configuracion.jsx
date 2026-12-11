@@ -11,6 +11,9 @@ import {
 import { Camera, Eye, EyeOff, Check, X, Sun, Moon, Monitor, LayoutGrid, List, AlertTriangle, Trash2 } from "lucide-react";
 import { Button, Modal } from "../../components/common/ui.jsx";
 import AvatarEditor from "../../components/common/AvatarEditor.jsx";
+import panaderiaCover from "../../assets/img/pan-blandito.jpg";
+import croissantCover from "../../assets/img/croissant.jfif";
+import hornoCover from "../../assets/img/frances.jfif";
 const ACCENT_OPTIONS = [
     { key: "trigo", label: "Dorado trigo", color: "#D9903D" },
     { key: "terracota", label: "Terracota", color: "#C0654A" },
@@ -19,9 +22,9 @@ const ACCENT_OPTIONS = [
     { key: "frambuesa", label: "Frambuesa", color: "#C0406A" },
 ];
 const COVER_OPTIONS = [
-    { id: "panaderia", src: "https://images.unsplash.com/photo-1509440159596-0249088772ff?w=300&h=180&fit=crop&auto=format", label: "Panadería" },
-    { id: "croissant", src: "https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=300&h=180&fit=crop&auto=format", label: "Croissants" },
-    { id: "horno", src: "https://images.unsplash.com/photo-1600430188203-bbb8dac93174?w=300&h=180&fit=crop&auto=format", label: "Horno artesanal" },
+    { id: "panaderia", src: panaderiaCover, label: "Panadería" },
+    { id: "croissant", src: croissantCover, label: "Croissants" },
+    { id: "horno", src: hornoCover, label: "Horno artesanal" },
 ];
 function mensajeValidacionPerfil(campo, mensaje) {
     if (mensaje === "Field required")

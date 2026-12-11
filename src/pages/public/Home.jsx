@@ -4,6 +4,9 @@ import { Menu, X, ArrowRight, MapPin, Phone, Mail, Clock, Link2, Share2, Chevron
 import { obtenerProductosPanel } from "../../services/panel.js";
 import { formatCOP } from "../../utils/formatos.js";
 import { imagenDeProducto } from "../../utils/adaptadores.js";
+import hornoArtesanal from "../../assets/img/fondo.png";
+import panRecienHorneado from "../../assets/img/rollo.jpg";
+import panArtesanal from "../../assets/img/frances.jfif";
 /* ─── Datos ──────────────────────────────────────────────────────────────────── */
 const EQUIPO = [
     {
@@ -242,13 +245,13 @@ export default function LandingPage() {
             {/* Images mosaic */}
             <div className="grid grid-cols-2 gap-3 h-[500px]">
               <div className="rounded-2xl overflow-hidden row-span-2 bg-oro-light">
-                <img src="https://images.unsplash.com/photo-1556711905-b3f402820b2a?w=400&h=600&fit=crop&auto=format" alt="Horno artesanal" className="w-full h-full object-cover"/>
+                <img src={hornoArtesanal} alt="Horno artesanal" className="w-full h-full object-cover"/>
               </div>
               <div className="rounded-2xl overflow-hidden bg-oro-light">
-                <img src="https://images.unsplash.com/photo-1612197527762-8cfb4b68b0b1?w=400&h=280&fit=crop&auto=format" alt="Pan recién horneado" className="w-full h-full object-cover"/>
+                <img src={panRecienHorneado} alt="Pan recién horneado" className="w-full h-full object-cover"/>
               </div>
               <div className="rounded-2xl overflow-hidden bg-oro-light">
-                <img src="https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=400&h=280&fit=crop&auto=format" alt="Pan artesanal recién horneado" className="w-full h-full object-cover"/>
+                <img src={panArtesanal} alt="Pan artesanal recién horneado" className="w-full h-full object-cover"/>
               </div>
             </div>
           </div>

@@ -1,10 +1,27 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ShoppingCart, Plus, Minus, Trash2, Truck, CheckCircle, AlertTriangle } from "lucide-react";
 import useCarrito from "../../hooks/useCarrito.js";
 import { codigoPedido, formatCOP, formatFecha } from "../../utils/formatos.js";
 import { imagenDeProducto } from "../../utils/adaptadores.js";
 import { crearPedido } from "../../services/pedidos.js";
+
+const ZONA_HORARIA_PEDIDOS = "America/Bogota";
+const HORA_LIMITE_PEDIDOS = 18 * 60;
+const MENSAJE_HORARIO_CERRADO =
+    "El horario de recepción de pedidos ha finalizado (límite: 6:00 PM)";
+
+function minutosEnBogota(fecha = new Date()) {
+    const partes = new Intl.DateTimeFormat("es-CO", {
+        timeZone: ZONA_HORARIA_PEDIDOS,
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+    }).formatToParts(fecha);
+    const hora = Number(partes.find((parte) => parte.type === "hour")?.value);
+    const minuto = Number(partes.find((parte) => parte.type === "minute")?.value);
+    return hora * 60 + minuto;
+}
 
 function obtenerFechaEntrega() {
     const ahora = new Date();
@@ -51,10 +68,21 @@ export default function Carrito() {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errorPedido, setErrorPedido] = useState("");
     const [pedidoCreado, setPedidoCreado] = useState(null);
+    const [reloj, setReloj] = useState(() => Date.now());
     const envioEnCurso = useRef(false);
     const cart = carrito.map(item => ({ producto: item, cantidad: item.cantidad }));
+
+    useEffect(() => {
+        const intervalo = window.setInterval(() => setReloj(Date.now()), 10_000);
+        return () => window.clearInterval(intervalo);
+    }, []);
+
     async function onCheckout() {
         if (envioEnCurso.current || cart.length === 0) return;
+        if (minutosEnBogota() >= HORA_LIMITE_PEDIDOS) {
+            setErrorPedido(MENSAJE_HORARIO_CERRADO);
+            return;
+        }
         envioEnCurso.current = true;
         setIsSubmitting(true);
         setErrorPedido("");
@@ -79,10 +107,8 @@ export default function Carrito() {
         }
     }
     const total = cart.reduce((s, c) => s + c.producto.precio * c.cantidad, 0);
-    const ahora = new Date();
-    const horaLimite = 18;
-    const horaActual = ahora.getHours();
-    const pasaronHora = horaActual >= horaLimite;
+    const ahora = new Date(reloj);
+    const pasaronHora = minutosEnBogota(ahora) >= HORA_LIMITE_PEDIDOS;
     const fechaEntrega = obtenerFechaEntrega();
     const entregaHoy = fechaEntrega.toDateString() === ahora.toDateString();
     return (<div className="max-w-3xl mx-auto px-4 py-8">
@@ -142,11 +168,11 @@ export default function Carrito() {
                 </div>
               </div>
 
-              {/* Advertencia hora */}
-              {pasaronHora && (<div className="flex items-start gap-2 mb-4 px-3 py-2.5 rounded-xl" style={{ background: "rgba(249,168,37,0.12)", border: "1px solid rgba(249,168,37,0.25)" }}>
+              {/* Horario de recepción */}
+              {pasaronHora && (<div role="alert" className="flex items-start gap-2 mb-4 px-3 py-2.5 rounded-xl" style={{ background: "rgba(249,168,37,0.12)", border: "1px solid rgba(249,168,37,0.25)" }}>
                   <AlertTriangle size={13} style={{ color: "#F9A825", flexShrink: 0, marginTop: 2 }}/>
                   <p className="text-[11px]" style={{ color: "var(--pan-text)" }}>
-                    Pasó la hora límite (6:00 PM). Tu pedido será entregado <strong>mañana</strong>.
+                    {MENSAJE_HORARIO_CERRADO}. Podrás confirmar pedidos nuevamente mañana.
                   </p>
                 </div>)}
 
@@ -164,8 +190,8 @@ export default function Carrito() {
 
               {errorPedido && (<p role="alert" className="mb-3 rounded-lg px-3 py-2 text-sm" style={{ color: "#C62828", background: "rgba(198,40,40,0.08)" }}>{errorPedido}</p>)}
 
-              <button onClick={onCheckout} disabled={isSubmitting} className="w-full py-3 rounded-xl font-semibold text-sm text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed" style={{ background: "var(--pan-accent)" }}>
-                {isSubmitting ? "Creando pedido…" : "Confirmar pedido"}
+              <button onClick={onCheckout} disabled={isSubmitting || pasaronHora} className="w-full py-3 rounded-xl font-semibold text-sm text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed" style={{ background: "var(--pan-accent)" }}>
+                {isSubmitting ? "Creando pedido…" : pasaronHora ? "Pedidos cerrados" : "Confirmar pedido"}
               </button>
             </div>
           </div>
